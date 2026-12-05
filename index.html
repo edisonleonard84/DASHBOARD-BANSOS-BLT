@@ -1853,7 +1853,7 @@
           <td class="px-4 py-3 text-right">${formatRp(row.NOMINAL)}</td>
           <td class="px-4 py-3">${escapeHtml(row.STATUS_BAYAR || 'BELUM BAYAR')}</td>
           <td class="px-4 py-3">${escapeHtml(getPaymentDateKey(row.TGL_BAYAR) || '-')}</td>
-          <td class="px-4 py-3">${renderPaymentLocation(row.LOKASI_BAYAR)}</td>
+          <td class="px-4 py-3">${escapeHtml(row['KET_GAGAL BAYAR'] || '-')}</td>
         </tr>`).join('');
       content.innerHTML = `
         <div class="bg-white rounded-lg shadow overflow-hidden">
@@ -1864,7 +1864,7 @@
                   <th class="px-4 py-3">No</th><th class="px-4 py-3">NIK / Voucher</th>
                   <th class="px-4 py-3">Nama KPM</th><th class="px-4 py-3">Wilayah</th>
                   <th class="px-4 py-3 text-right">Nominal</th><th class="px-4 py-3">Status</th>
-                  <th class="px-4 py-3">Tanggal Bayar</th><th class="px-4 py-3">Lokasi Bayar</th>
+                  <th class="px-4 py-3">Tanggal Bayar</th><th class="px-4 py-3">Keterangan</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
