@@ -508,16 +508,10 @@
     }
 
     function updateProgramHeader() {
-      const perusahaan = allData.length > 0 ? allData[0].NAMA_PERUSAHAAN : '-';
-      const normalizedProgram = currentProgram.trim();
-      const normalizedCompany = String(perusahaan || '').trim();
-      const companySuffix = ` ${normalizedCompany}`;
-      const programTitle = normalizedCompany
-        && normalizedProgram.toLowerCase().endsWith(companySuffix.toLowerCase())
-        ? normalizedProgram.slice(0, -companySuffix.length).trim()
-        : normalizedProgram;
-      document.getElementById('dash-program-title').innerText = programTitle || normalizedProgram;
-      document.getElementById('dash-perusahaan-title').innerText = perusahaan;
+      const program = allData.length > 0 ? allData[0].NAMA_PROGRAM : currentProgram;
+      const perusahaan = allData.length > 0 ? allData[0].NAMA_PERUSAHAAN : '';
+      document.getElementById('dash-program-title').innerText = String(program || currentProgram).trim();
+      document.getElementById('dash-perusahaan-title').innerText = String(perusahaan || '-').trim();
       document.getElementById('dash-user-info').innerText = `${currentUser.nama_petugas || currentUser.username} (${currentUser.role})`;
     }
 
