@@ -993,7 +993,7 @@
     // Export CSV
     function exportCSV() {
       if (filteredData.length === 0) return alert("Tidak ada data untuk diexport.");
-      const headers = ['NIK','NAMA','ALAMAT_DTKS','NMDESA_DTKS','NMKEC_DTKS','KODE_DANOM','NO_VOUCHER','NOMINAL','NAMA_PROGRAM','TGL_BAYAR','STATUS_BAYAR','LOKASI_BAYAR'];
+      const headers = ['NIK','NAMA','ALAMAT_DTKS','NMDESA_DTKS','NMKEC_DTKS','KODE_DANOM','NO_VOUCHER','NOMINAL','NAMA_PROGRAM','TGL_BAYAR','STATUS_BAYAR','LOKASI_BAYAR','KPM_FOTO','KTP_FOTO'];
       const csvRows = [headers.join(',')];
       
       filteredData.forEach(r => {
