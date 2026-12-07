@@ -1,0 +1,2394 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Pembayaran Bantuan - POS Giro Cash</title>
+  <!-- Tailwind CSS & FontAwesome -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    .bg-pos-olive {
+      background-color: #a8a27c;
+      background-image: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)), url("background-landing-page.webp");
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: cover;
+    }
+    .loader {
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #f97316;
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    @media (min-width: 768px) {
+      #view-dashboard header .dashboard-header-layout {
+        display: grid;
+        flex-wrap: nowrap;
+        grid-template-columns: minmax(0, 1fr) max-content;
+        gap: 1rem;
+      }
+      #view-dashboard header .dashboard-header-brand {
+        min-width: 0;
+        gap: 0.75rem;
+      }
+      #view-dashboard header .dashboard-header-brand > img {
+        flex: none;
+        height: 80px;
+        max-width: 112px;
+      }
+      #view-dashboard header .dashboard-header-brand > div {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      #view-dashboard header .dashboard-program-title,
+      #view-dashboard header .dashboard-company-title {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #view-dashboard header .dashboard-header-controls {
+        justify-self: end;
+        margin-left: 0;
+        width: max-content;
+      }
+    }
+    @media (min-width: 596px) and (max-width: 767px) {
+      #view-dashboard header .dashboard-header-layout {
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+      }
+      #view-dashboard header .dashboard-header-brand {
+        flex: 1 1 auto;
+        min-width: 0;
+        gap: 0.5rem;
+      }
+      #view-dashboard header .dashboard-header-brand > img {
+        flex: none;
+        height: 64px;
+        max-width: 92px;
+      }
+      #view-dashboard header .dashboard-header-brand > div {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      #view-dashboard header .dashboard-program-title {
+        width: max-content;
+        font-family: "Arial Narrow", "Segoe UI", sans-serif;
+        font-size: 16px;
+        line-height: 1.15;
+        white-space: nowrap;
+        transform: scaleX(0.76);
+        transform-origin: left center;
+      }
+      #view-dashboard header .dashboard-company-title {
+        overflow: hidden;
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #view-dashboard header .dashboard-header-controls {
+        align-items: center;
+        display: grid;
+        flex: 0 0 auto;
+        grid-template-areas: "status refresh program" "user user logout";
+        grid-template-columns: max-content max-content max-content;
+        gap: 0.25rem;
+        width: auto;
+      }
+      #view-dashboard header .dashboard-header-controls > .dashboard-header-user-row,
+      #view-dashboard header .dashboard-header-controls > .dashboard-header-data-row {
+        display: contents;
+      }
+      #view-dashboard header .dashboard-header-user-badge {
+        grid-area: user;
+        justify-self: start;
+        width: max-content;
+        max-width: 136px;
+        gap: 0.25rem;
+        overflow: hidden;
+        padding: 4px 6px;
+        font-size: 9px;
+        white-space: nowrap;
+      }
+      #dash-user-info {
+        display: inline-block;
+        max-width: 96px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: bottom;
+      }
+      #view-dashboard header .dashboard-header-logout {
+        grid-area: logout;
+        padding: 4px 6px;
+        font-size: 9px;
+        white-space: nowrap;
+      }
+      #view-dashboard header .dashboard-header-status-group {
+        grid-area: status;
+        align-items: flex-start;
+      }
+      #database-connection-status {
+        gap: 4px;
+        padding: 4px 6px;
+        font-size: 9px;
+        white-space: nowrap;
+      }
+      #database-connection-checked-at {
+        font-size: 8px;
+        white-space: nowrap;
+      }
+      #view-dashboard header .dashboard-header-refresh,
+      #view-dashboard header .dashboard-header-change-program {
+        padding: 4px 6px;
+        font-size: 9px;
+        white-space: nowrap;
+      }
+      #view-dashboard header .dashboard-header-refresh {
+        grid-area: refresh;
+      }
+      #view-dashboard header .dashboard-header-change-program {
+        grid-area: program;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+  <!-- ==================== 1. HALAMAN LOGIN ==================== -->
+  <div id="view-login" class="min-h-screen bg-pos-olive flex items-center justify-center p-4">
+    <div class="bg-white/90 rounded-lg shadow-xl w-full max-w-md p-8">
+      <div class="mb-6">
+        <img src="pgc-logo.png" alt="POS Giro Cash" class="h-8 w-auto object-contain">
+      </div>
+
+      <form id="form-login" class="space-y-4">
+        <div class="flex border border-gray-300 rounded overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
+          <span class="bg-gray-100 px-3.5 py-2.5 text-gray-600 border-r border-gray-300 flex items-center">
+            <i class="fa-solid fa-user"></i>
+          </span>
+          <input type="text" id="login-username" required placeholder="Username" 
+                 class="w-full px-3 py-2 bg-blue-50/50 focus:outline-none text-gray-700">
+        </div>
+
+        <div class="flex border border-gray-300 rounded overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
+          <span class="bg-gray-100 px-3.5 py-2.5 text-gray-600 border-r border-gray-300 flex items-center">
+            <i class="fa-solid fa-lock"></i>
+          </span>
+          <input type="password" id="login-password" required placeholder="Password" 
+                 class="w-full px-3 py-2 bg-blue-50/50 focus:outline-none text-gray-700">
+        </div>
+
+        <div id="login-error" class="text-red-600 text-sm hidden"></div>
+
+        <div class="pt-2">
+          <button type="submit" id="btn-login" 
+                  class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-6 py-2 rounded shadow transition flex items-center gap-2">
+            <span>Login</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 2. HALAMAN PILIH PROGRAM ==================== -->
+  <div id="view-program" class="min-h-screen bg-pos-olive hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-lg overflow-hidden">
+      <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+        <h2 class="text-lg font-medium text-gray-700 uppercase">PROGRAM</h2>
+        <button onclick="logout()" class="text-xs text-red-600 hover:underline">Keluar</button>
+      </div>
+      
+      <div class="p-6 space-y-4">
+        <div>
+          <label class="block text-sm font-bold text-gray-800 mb-2">PROGRAM :</label>
+          <select id="select-program" class="w-full border border-blue-400 rounded px-3 py-2.5 text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">Silahkan Pilih Program</option>
+          </select>
+        </div>
+
+        <div class="pt-2 flex justify-end">
+          <button onclick="masukDashboard()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded font-medium shadow transition">
+            Lanjutkan <i class="fa-solid fa-arrow-right ml-1"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. HALAMAN DASHBOARD UTAMA ==================== -->
+  <div id="view-dashboard" class="min-h-screen md:h-screen hidden flex flex-col md:overflow-hidden">
+    <!-- Navbar -->
+    <header class="bg-slate-900 text-white shadow-md shrink-0">
+      <div class="dashboard-header-layout w-full py-3 flex flex-wrap justify-between items-center gap-4">
+        <div class="dashboard-header-brand flex items-center gap-3">
+          <img src="./posind-logo-putih.png" alt="POS IND" class="h-14 w-auto max-w-20 object-contain">
+          <div>
+            <h1 class="dashboard-program-title text-xl font-semibold leading-tight sm:text-2xl" id="dash-program-title">Nama Program</h1>
+            <p class="dashboard-company-title text-sm text-slate-400" id="dash-perusahaan-title">Perusahaan Penyalur</p>
+          </div>
+        </div>
+        <div class="dashboard-header-controls ml-auto flex w-full flex-col items-end gap-2 text-sm md:w-auto">
+          <div class="dashboard-header-user-row flex flex-wrap items-center justify-end gap-2">
+            <span class="dashboard-header-user-badge bg-slate-800 px-3 py-1 rounded-full text-slate-300">
+              <i class="fa-solid fa-user-shield mr-1 text-orange-400"></i>
+              <span id="dash-user-info">User</span>
+            </span>
+            <button onclick="logout()" class="dashboard-header-logout bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded text-xs transition">
+              Logout
+            </button>
+          </div>
+          <div class="dashboard-header-data-row flex flex-wrap items-center justify-end gap-2">
+            <div class="dashboard-header-status-group flex flex-col items-end gap-0.5">
+              <span id="database-connection-status" class="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-300" role="status" aria-live="polite">
+                <span id="database-connection-dot" class="h-2 w-2 rounded-full bg-slate-400"></span>
+                <span id="database-connection-label">Belum dicek</span>
+              </span>
+              <span id="database-connection-checked-at" class="text-[10px] text-slate-400">Belum ada pemeriksaan</span>
+            </div>
+            <button id="dashboard-refresh-button" type="button" onclick="refreshDashboardData()" class="dashboard-header-refresh bg-blue-700 hover:bg-blue-600 disabled:opacity-60 px-3 py-1.5 rounded text-xs transition" title="Muat ulang data tanpa login ulang">
+              <i id="dashboard-refresh-icon" class="fa-solid fa-rotate mr-1"></i> Refresh
+            </button>
+            <button onclick="kembaliPilihProgram()" class="dashboard-header-change-program bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded text-xs transition">
+              Ganti Program
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="flex flex-1 flex-col md:flex-row min-h-0 md:overflow-hidden">
+      <aside class="bg-slate-950 text-white w-full md:w-60 shrink-0 md:overflow-y-auto">
+        <div class="px-4 py-4 border-b border-slate-700">
+          <div class="font-bold text-sm">POS GIRO CASH</div>
+        </div>
+        <nav class="p-2 space-y-1 text-sm" aria-label="Menu dashboard">
+          <button id="home-menu-button" type="button" onclick="navigateMenu('home')" class="w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">
+            <i class="fa-solid fa-house w-5 mr-1"></i> Ringkasan
+          </button>
+          <button id="failed-entry-menu-button" type="button" onclick="navigateMenu('failed-entry')" class="hidden w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">
+            <i class="fa-solid fa-file-circle-exclamation w-5 mr-1"></i> Entri Gagal Bayar
+          </button>
+          <button id="data-reset-menu-button" type="button" onclick="navigateMenu('data-reset')" class="hidden w-full text-left px-3 py-2 rounded hover:bg-red-900/60 transition">
+            <i class="fa-solid fa-trash-can w-5 mr-1"></i> Hapus Data
+          </button>
+          <button id="user-management-menu-button" type="button" onclick="navigateMenu('users')" class="w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">
+            <i class="fa-solid fa-user-pen w-5 mr-1"></i> Manajemen Pengguna
+          </button>
+          <button id="report-menu-toggle" type="button" onclick="toggleReportMenu()" class="w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition flex justify-between items-center">
+            <span><i class="fa-solid fa-chart-line w-5 mr-1"></i> Laporan</span>
+            <i id="report-menu-icon" class="fa-solid fa-chevron-down text-xs"></i>
+          </button>
+          <div id="report-nav-group" class="pl-2 space-y-1">
+            <button id="office-report-menu-button" type="button" onclick="navigateMenu('office')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
+              <i class="fa-regular fa-circle w-4 mr-1"></i> Alokasi Realisasi Kantor
+            </button>
+            <button id="region-report-menu-button" type="button" onclick="navigateMenu('region')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
+              <i class="fa-regular fa-circle w-4 mr-1"></i> Alokasi Realisasi Wilayah
+            </button>
+            <button id="daily-report-menu-button" type="button" onclick="navigateMenu('daily')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
+              <i class="fa-regular fa-circle w-4 mr-1"></i> Realisasi Harian
+            </button>
+            <button id="failed-report-menu-button" type="button" onclick="navigateMenu('failed')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">
+              <i class="fa-regular fa-circle w-4 mr-1"></i> Laporan Gagal Bayar
+            </button>
+          </div>
+        </nav>
+      </aside>
+
+    <!-- Konten Utama -->
+    <main id="dashboard-home" class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6 min-w-0 md:flex md:flex-col md:min-h-0 md:overflow-hidden">
+      <h2 class="text-xl font-semibold text-slate-800">Ringkasan Program</h2>
+      
+      <!-- Kartu Statistik (Summary Cards) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="bg-white p-5 rounded-lg shadow border-l-4 border-blue-600">
+          <div class="text-xs text-gray-500 uppercase font-semibold">Total Alokasi KPM</div>
+          <div class="text-2xl font-bold text-gray-800 mt-1" id="stat-total-kpm">0</div>
+          <div class="text-xs text-gray-500 mt-1" id="stat-total-rp">Rp 0</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-lg shadow border-l-4 border-green-600">
+          <div class="text-xs text-gray-500 uppercase font-semibold">Sudah Dibayar</div>
+          <div class="text-2xl font-bold text-green-600 mt-1" id="stat-bayar-kpm">0</div>
+          <div class="text-xs text-gray-500 mt-1" id="stat-bayar-rp">Rp 0</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-lg shadow border-l-4 border-red-600">
+          <div class="text-xs text-gray-500 uppercase font-semibold">Gagal Bayar</div>
+          <div class="text-2xl font-bold text-red-600 mt-1" id="stat-gagal-kpm">0</div>
+          <div class="text-xs text-gray-500 mt-1" id="stat-gagal-rp">Rp 0</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-lg shadow border-l-4 border-amber-500">
+          <div class="text-xs text-gray-500 uppercase font-semibold">Belum Dibayar (Sisa)</div>
+          <div class="text-2xl font-bold text-amber-600 mt-1" id="stat-sisa-kpm">0</div>
+          <div class="text-xs text-gray-500 mt-1" id="stat-sisa-rp">Rp 0</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-lg shadow border-l-4 border-purple-600">
+          <div class="text-xs text-gray-500 uppercase font-semibold">Persentase Realisasi</div>
+          <div class="text-2xl font-bold text-purple-600 mt-1" id="stat-persen">0%</div>
+          <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
+            <div id="stat-progress-bar" class="bg-purple-600 h-2 rounded-full" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Pencarian -->
+      <div class="bg-white p-4 rounded-lg shadow flex flex-wrap gap-3 items-center justify-between">
+        <div class="flex flex-wrap gap-3 flex-1">
+          <input type="text" id="filter-search" onkeyup="renderTable(true)" placeholder="Cari NIK, Nama KPM, atau No Voucher..." 
+                 class="border border-gray-300 rounded px-3 py-2 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          
+          <select id="filter-kecamatan" onchange="renderTable(true)" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <option value="">Semua Kecamatan</option>
+          </select>
+
+          <select id="filter-desa" onchange="renderTable(true)" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <option value="">Semua Kelurahan/Desa</option>
+          </select>
+
+          <select id="filter-status" onchange="renderTable(true)" class="border border-gray-300 rounded px-3 py-2 text-sm">
+            <option value="">Semua Status</option>
+            <option value="SUDAH">Sudah Bayar</option>
+            <option value="BELUM">Belum Bayar</option>
+            <option value="GAGAL">Gagal Bayar</option>
+          </select>
+        </div>
+
+        <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded shadow flex items-center gap-2">
+          <i class="fa-solid fa-file-excel"></i> Export CSV
+        </button>
+      </div>
+
+      <!-- Tabel Data KPM -->
+      <div class="bg-white rounded-lg shadow overflow-hidden md:flex md:flex-1 md:flex-col md:min-h-0">
+        <div class="overflow-x-auto md:flex-1 md:min-h-0 md:overflow-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="sticky top-0 z-10">
+              <tr class="bg-gray-100 border-b border-gray-200 text-gray-600 uppercase text-xs">
+                <th class="py-3 px-4">No</th>
+                <th class="py-3 px-4">NIK / No Voucher</th>
+                <th class="py-3 px-4">Nama KPM</th>
+                <th class="py-3 px-4">Wilayah (Desa / Kec)</th>
+                <th class="py-3 px-4">Kode Danom</th>
+                <th class="py-3 px-4 text-right">Nominal</th>
+                <th class="py-3 px-4 text-center">Status Bayar</th>
+                <th class="py-3 px-4 text-center">Dokumentasi</th>
+              </tr>
+            </thead>
+            <tbody id="table-body" class="divide-y divide-gray-200">
+              <!-- Data diisi via JS -->
+            </tbody>
+          </table>
+        </div>
+        <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 text-xs text-gray-500 flex flex-wrap gap-3 justify-between items-center shrink-0">
+          <span id="table-info">Menampilkan 0 data</span>
+          <nav id="table-pagination" class="flex flex-wrap items-center gap-1" aria-label="Navigasi halaman tabel"></nav>
+        </div>
+      </div>
+
+    </main>
+    <main id="report-page" class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-5 min-w-0 hidden md:min-h-0 md:overflow-y-auto">
+      <div>
+        <h2 id="report-page-title" class="text-xl font-semibold text-slate-800"></h2>
+        <p id="report-page-description" class="text-sm text-gray-500 mt-1"></p>
+      </div>
+      <div id="report-page-content"></div>
+    </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DETAIL & FOTO ==================== -->
+  <div id="modal-detail" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full overflow-hidden">
+      <div class="px-6 py-4 bg-slate-800 text-white flex justify-between items-center">
+        <h3 class="font-semibold">Detail Penerima Bantuan (KPM)</h3>
+        <button onclick="closeModal()" class="text-gray-300 hover:text-white"><i class="fa-solid fa-times"></i></button>
+      </div>
+      <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto" id="modal-content">
+        <!-- Konten modal diisi via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="fixed inset-0 bg-white/80 hidden items-center justify-center z-50 flex-col gap-3">
+    <div class="loader"></div>
+    <p class="text-sm font-medium text-gray-700" id="loading-text">Memuat data...</p>
+  </div>
+
+  <script>
+    // =========================================================================
+    // KONFIGURASI URL GOOGLE APPS SCRIPT ANDA
+    // =========================================================================
+    const API_URL = "https://script.google.com/macros/s/AKfycbwH-xVg5N_OlaE7mXnZamLhKIHI8cV343BAYL6qKdpnAwmAjFih6HpsemWxK7-6NXwCTQ/exec";
+    const REPORT_ROLES = new Set(['super_user', 'admin_wvi', 'admin.wvi', 'admin.pos']);
+    const FAILED_ENTRY_ROLES = new Set(['super_user', 'admin.pos']);
+
+    let currentUser = null;
+    let currentProgram = "";
+    let allData = [];
+    let filteredData = [];
+    const TABLE_PAGE_SIZE = 20;
+    let currentTablePage = 1;
+    let dailyRealizationPage = 1;
+    let activeReportPage = 'home';
+    let officeLookupRequest = 0;
+    let failedEntryKpm = null;
+    let dataResetKpm = null;
+
+    // Helper Loading
+    function showLoading(text = "Memuat data...") {
+      document.getElementById('loading-text').innerText = text;
+      document.getElementById('loading-overlay').classList.remove('hidden');
+      document.getElementById('loading-overlay').classList.add('flex');
+    }
+    function hideLoading() {
+      document.getElementById('loading-overlay').classList.add('hidden');
+      document.getElementById('loading-overlay').classList.remove('flex');
+    }
+
+    // Format Rupiah
+    const formatRp = (num) => {
+      return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num || 0);
+    };
+
+    function setDatabaseConnectionStatus(state, detail) {
+      const badge = document.getElementById('database-connection-status');
+      const dot = document.getElementById('database-connection-dot');
+      const label = document.getElementById('database-connection-label');
+      const checkedAt = document.getElementById('database-connection-checked-at');
+      const checkedTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      const states = {
+        checking: {
+          label: 'Memeriksa...',
+          badgeClass: 'bg-blue-900 text-blue-200',
+          dotClass: 'bg-blue-400 animate-pulse',
+          checked: 'Menghubungkan ke database...'
+        },
+        connected: {
+          label: 'Terhubung',
+          badgeClass: 'bg-emerald-900 text-emerald-200',
+          dotClass: 'bg-emerald-400',
+          checked: `Data diperbarui ${checkedTime}`
+        },
+        error: {
+          label: 'Tidak terhubung',
+          badgeClass: 'bg-red-900 text-red-200',
+          dotClass: 'bg-red-400',
+          checked: `Pemeriksaan gagal ${checkedTime}`
+        }
+      };
+      const status = states[state] || states.error;
+      badge.className = `inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs ${status.badgeClass}`;
+      badge.title = detail || status.label;
+      dot.className = `h-2 w-2 rounded-full ${status.dotClass}`;
+      label.innerText = status.label;
+      checkedAt.innerText = status.checked;
+    }
+
+    async function fetchProgramData(program) {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'getData',
+          program,
+          dashboardSessionToken: currentUser && currentUser.dashboardSessionToken
+        })
+      });
+      if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
+
+      const result = await response.json();
+      if (result.status !== 'success' || !Array.isArray(result.data)) {
+        throw new Error(result.message || 'Data dari database tidak valid.');
+      }
+      return result.data;
+    }
+
+    function updateProgramHeader() {
+      const program = allData.length > 0 ? allData[0].NAMA_PROGRAM : currentProgram;
+      const perusahaan = allData.length > 0 ? allData[0].NAMA_PERUSAHAAN : '';
+      document.getElementById('dash-program-title').innerText = String(program || currentProgram).trim();
+      document.getElementById('dash-perusahaan-title').innerText = String(perusahaan || '-').trim();
+      document.getElementById('dash-user-info').innerText = `${currentUser.nama_petugas || currentUser.username} (${currentUser.role})`;
+    }
+
+    // 1. PROSES LOGIN
+    document.getElementById('form-login').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('login-username').value.trim();
+      const password = document.getElementById('login-password').value.trim();
+      const errBox = document.getElementById('login-error');
+      
+      errBox.classList.add('hidden');
+      showLoading("Memverifikasi akun...");
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'login', username, password })
+        });
+        const result = await res.json();
+        hideLoading();
+
+        if (result.status === 'success') {
+          currentUser = result.user;
+          setReportAccess();
+          
+          // Isi dropdown program dari kolom NAMA_PROGRAM
+          const select = document.getElementById('select-program');
+          select.innerHTML = '<option value="">Silahkan Pilih Program</option>';
+          result.programs.forEach(prog => {
+            const opt = document.createElement('option');
+            opt.value = prog;
+            opt.textContent = prog;
+            select.appendChild(opt);
+          });
+
+          // Pindah ke halaman pilih program
+          document.getElementById('view-login').classList.add('hidden');
+          document.getElementById('view-program').classList.remove('hidden');
+        } else {
+          errBox.innerText = result.message;
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        hideLoading();
+        errBox.innerText = "Gagal terhubung ke server Google Sheets. Pastikan URL API benar.";
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    // 2. MASUK KE DASHBOARD SETELAH PILIH PROGRAM
+    async function masukDashboard() {
+      const prog = document.getElementById('select-program').value;
+      if (!prog) {
+        alert("Silahkan pilih program terlebih dahulu!");
+        return;
+      }
+      currentProgram = prog;
+      showLoading("Mengambil data KPM...");
+      setDatabaseConnectionStatus('checking');
+
+      try {
+        allData = await fetchProgramData(currentProgram);
+        updateProgramHeader();
+        populateWilayahFilters();
+        updateStats();
+        renderTable(true);
+        setDatabaseConnectionStatus('connected');
+        const landingPage = String(currentUser && currentUser.role || '').trim().toLowerCase() === 'petugas'
+          ? 'daily'
+          : 'home';
+        navigateMenu(landingPage);
+
+        document.getElementById('view-program').classList.add('hidden');
+        document.getElementById('view-dashboard').classList.remove('hidden');
+      } catch (error) {
+        hideLoading();
+        const message = error && error.message ? error.message : String(error);
+        setDatabaseConnectionStatus('error', message);
+        alert(`Gagal memuat data program: ${message}`);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function refreshDashboardData() {
+      if (!currentUser || !currentProgram) {
+        alert('Pilih program dan masuk ke dashboard terlebih dahulu.');
+        return;
+      }
+
+      const requestedProgram = currentProgram;
+      const button = document.getElementById('dashboard-refresh-button');
+      const icon = document.getElementById('dashboard-refresh-icon');
+      button.disabled = true;
+      icon.classList.add('fa-spin');
+      setDatabaseConnectionStatus('checking');
+
+      try {
+        const freshData = await fetchProgramData(requestedProgram);
+        if (requestedProgram !== currentProgram) return;
+
+        const getValue = id => {
+          const element = document.getElementById(id);
+          return element ? element.value : '';
+        };
+        const filterState = {
+          search: getValue('filter-search'),
+          kecamatan: getValue('filter-kecamatan'),
+          desa: getValue('filter-desa'),
+          status: getValue('filter-status'),
+          regionDateFrom: getValue('region-date-from'),
+          regionDateTo: getValue('region-date-to'),
+          regionCounty: getValue('region-county-filter'),
+          regionDistrict: getValue('region-district-filter'),
+          dailyDateFrom: getValue('daily-date-from'),
+          dailyDateTo: getValue('daily-date-to'),
+          dailyOffice: getValue('daily-office-filter'),
+          dailyOfficer: getValue('daily-officer-filter'),
+          dailyPage: dailyRealizationPage
+        };
+
+        allData = freshData;
+        updateProgramHeader();
+        populateWilayahFilters();
+        document.getElementById('filter-search').value = filterState.search;
+        document.getElementById('filter-kecamatan').value = filterState.kecamatan;
+        document.getElementById('filter-desa').value = filterState.desa;
+        document.getElementById('filter-status').value = filterState.status;
+        updateStats();
+
+        if (activeReportPage === 'home') {
+          renderTable(true);
+        } else if (activeReportPage === 'office') {
+          await renderOfficeReport();
+        } else if (activeReportPage === 'region') {
+          renderRegionReport();
+          document.getElementById('region-date-from').value = filterState.regionDateFrom;
+          document.getElementById('region-date-to').value = filterState.regionDateTo;
+          document.getElementById('region-county-filter').value = filterState.regionCounty;
+          populateRegionDistrictFilter(filterState.regionDistrict);
+          updateRegionReport();
+        } else if (activeReportPage === 'payment') {
+          renderPaymentReport();
+        } else if (activeReportPage === 'daily') {
+          renderDailyRealization();
+          document.getElementById('daily-date-from').value = filterState.dailyDateFrom;
+          document.getElementById('daily-date-to').value = filterState.dailyDateTo;
+          document.getElementById('daily-office-filter').value = filterState.dailyOffice;
+          document.getElementById('daily-officer-filter').value = filterState.dailyOfficer;
+          dailyRealizationPage = filterState.dailyPage;
+          updateDailyRealizationResults();
+        } else if (activeReportPage === 'failed') {
+          renderDataReport(allData.filter(isFailed), 'Tidak ditemukan data berstatus GAGAL, FAIL, atau ERROR pada program ini.');
+        }
+
+        setDatabaseConnectionStatus('connected');
+      } catch (error) {
+        if (requestedProgram !== currentProgram) return;
+        const message = error && error.message ? error.message : String(error);
+        setDatabaseConnectionStatus('error', message);
+        alert(`Gagal memperbarui data: ${message}`);
+      } finally {
+        button.disabled = false;
+        icon.classList.remove('fa-spin');
+      }
+    }
+
+    // Populate Dropdown Kecamatan & Desa
+    function populateWilayahFilters() {
+      const kecSet = new Set();
+      const desaSet = new Set();
+
+      allData.forEach(item => {
+        if (item.NMKEC_DTKS) kecSet.add(item.NMKEC_DTKS);
+        if (item.NMDESA_DTKS) desaSet.add(item.NMDESA_DTKS);
+      });
+
+      const kecSel = document.getElementById('filter-kecamatan');
+      kecSel.innerHTML = '<option value="">Semua Kecamatan</option>';
+      Array.from(kecSet).sort().forEach(k => {
+        kecSel.innerHTML += `<option value="${k}">${k}</option>`;
+      });
+
+      const desaSel = document.getElementById('filter-desa');
+      desaSel.innerHTML = '<option value="">Semua Kelurahan/Desa</option>';
+      Array.from(desaSet).sort().forEach(d => {
+        desaSel.innerHTML += `<option value="${d}">${d}</option>`;
+      });
+    }
+
+    // Hitung Statistik Dashboard
+    function normalizePaymentStatus(row) {
+      return String(row.STATUS_BAYAR || '')
+        .replace(/\u00a0/g, ' ')
+        .trim()
+        .toUpperCase()
+        .replace(/\s+/g, ' ');
+    }
+
+    function isPaid(row) {
+      const status = normalizePaymentStatus(row);
+      return status === 'TERBAYAR' || status.includes('SUDAH') || status === '1' || status === 'PAID';
+    }
+
+    function isFailed(row) {
+      const status = normalizePaymentStatus(row);
+      return status === 'GAGAL BAYAR' || /GAGAL|FAIL|ERROR/.test(status);
+    }
+
+    function updateStats() {
+      let totalKpm = allData.length;
+      let totalRp = 0;
+      let bayarKpm = 0;
+      let bayarRp = 0;
+      let gagalKpm = 0;
+      let gagalRp = 0;
+
+      allData.forEach(row => {
+        const nom = Number(row.NOMINAL) || 0;
+        totalRp += nom;
+        
+        if (isPaid(row)) {
+          bayarKpm++;
+          bayarRp += nom;
+        }
+        if (isFailed(row)) {
+          gagalKpm++;
+          gagalRp += nom;
+        }
+      });
+
+      const sisaKpm = totalKpm - bayarKpm - gagalKpm;
+      const sisaRp = totalRp - bayarRp - gagalRp;
+      const persen = totalKpm > 0 ? ((bayarKpm / totalKpm) * 100).toFixed(1) : 0;
+
+      document.getElementById('stat-total-kpm').innerText = totalKpm.toLocaleString('id-ID');
+      document.getElementById('stat-total-rp').innerText = formatRp(totalRp);
+      
+      document.getElementById('stat-bayar-kpm').innerText = bayarKpm.toLocaleString('id-ID');
+      document.getElementById('stat-bayar-rp').innerText = formatRp(bayarRp);
+      document.getElementById('stat-gagal-kpm').innerText = gagalKpm.toLocaleString('id-ID');
+      document.getElementById('stat-gagal-rp').innerText = formatRp(gagalRp);
+
+      document.getElementById('stat-sisa-kpm').innerText = sisaKpm.toLocaleString('id-ID');
+      document.getElementById('stat-sisa-rp').innerText = formatRp(sisaRp);
+
+      document.getElementById('stat-persen').innerText = `${persen}%`;
+      document.getElementById('stat-progress-bar').style.width = `${persen}%`;
+    }
+
+    // Render Tabel dengan Filter
+    function renderTable(resetPage = false) {
+      if (resetPage) currentTablePage = 1;
+
+      const search = document.getElementById('filter-search').value.toLowerCase();
+      const kec = document.getElementById('filter-kecamatan').value;
+      const desa = document.getElementById('filter-desa').value;
+      const statusFilter = document.getElementById('filter-status').value;
+
+      filteredData = allData.filter(row => {
+        const matchSearch = 
+          String(row.NIK || '').toLowerCase().includes(search) ||
+          String(row.NAMA || '').toLowerCase().includes(search) ||
+          String(row.NO_VOUCHER || '').toLowerCase().includes(search);
+        
+        const matchKec = !kec || row.NMKEC_DTKS === kec;
+        const matchDesa = !desa || row.NMDESA_DTKS === desa;
+        
+        const isSudah = isPaid(row);
+        const isGagal = isFailed(row);
+        
+        let matchStatus = true;
+        if (statusFilter === 'SUDAH') matchStatus = isSudah;
+        if (statusFilter === 'BELUM') matchStatus = !isSudah && !isGagal;
+        if (statusFilter === 'GAGAL') matchStatus = isGagal;
+
+        return matchSearch && matchKec && matchDesa && matchStatus;
+      });
+
+      const tbody = document.getElementById('table-body');
+      tbody.innerHTML = '';
+      const totalPages = Math.ceil(filteredData.length / TABLE_PAGE_SIZE);
+      if (currentTablePage > totalPages) currentTablePage = totalPages || 1;
+
+      if (filteredData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-gray-500">Tidak ada data yang sesuai filter.</td></tr>`;
+        document.getElementById('table-info').innerText = `Menampilkan 0 dari ${allData.length} data`;
+        renderTablePagination(totalPages);
+        return;
+      }
+
+      const startIndex = (currentTablePage - 1) * TABLE_PAGE_SIZE;
+      const displayRows = filteredData.slice(startIndex, startIndex + TABLE_PAGE_SIZE);
+
+      displayRows.forEach((row, index) => {
+        const isSudah = isPaid(row);
+        const isGagal = isFailed(row);
+        
+        const badgeStatus = isSudah 
+          ? `<span class="bg-green-100 text-green-700 px-2.5 py-1 rounded-full text-xs font-semibold">Sudah Bayar</span><div class="text-[10px] text-gray-500 mt-0.5">${escapeHtml(getPaymentDateKey(row.TGL_BAYAR) || '-')}</div>`
+          : isGagal
+            ? `<span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-full text-xs font-semibold">Gagal Bayar</span>`
+            : `<span class="bg-amber-100 text-amber-700 px-2.5 py-1 rounded-full text-xs font-semibold">Belum Bayar</span>`;
+
+        const hasFoto = (row.KPM_FOTO || row.KTP_FOTO || row.DOK_FOTO);
+        const btnFoto = hasFoto 
+          ? `<button onclick='lihatDetail(${JSON.stringify(row).replace(/'/g, "&#39;")})' class="text-blue-600 hover:underline text-xs"><i class="fa-solid fa-image mr-1"></i>Lihat</button>`
+          : `<span class="text-gray-400 text-xs">-</span>`;
+
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-gray-50 transition";
+        tr.innerHTML = `
+          <td class="py-3 px-4 text-gray-500">${startIndex + index + 1}</td>
+          <td class="py-3 px-4">
+            <div class="font-medium text-gray-800">${row.NIK || '-'}</div>
+            <div class="text-xs text-gray-500">Vch: ${row.NO_VOUCHER || '-'}</div>
+          </td>
+          <td class="py-3 px-4 font-semibold text-gray-800">${row.NAMA || '-'}</td>
+          <td class="py-3 px-4">
+            <div class="text-gray-800">${row.NMDESA_DTKS || '-'}</div>
+            <div class="text-xs text-gray-500">Kec. ${row.NMKEC_DTKS || '-'}</div>
+          </td>
+          <td class="py-3 px-4 text-xs font-mono text-gray-600">${row.KODE_DANOM || '-'}</td>
+          <td class="py-3 px-4 text-right font-semibold text-gray-800">${formatRp(row.NOMINAL)}</td>
+          <td class="py-3 px-4 text-center">${badgeStatus}</td>
+          <td class="py-3 px-4 text-center">${btnFoto}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const firstRow = startIndex + 1;
+      const lastRow = startIndex + displayRows.length;
+      document.getElementById('table-info').innerText = `Menampilkan ${firstRow}–${lastRow} dari ${filteredData.length} data terfilter (Total keseluruhan: ${allData.length})`;
+      renderTablePagination(totalPages);
+
+      const scrollport = tbody.closest('.overflow-x-auto');
+      if (scrollport) scrollport.scrollTop = 0;
+    }
+
+    function renderTablePagination(totalPages) {
+      const pagination = document.getElementById('table-pagination');
+      pagination.innerHTML = '';
+      if (totalPages <= 1) return;
+
+      const createButton = (label, page, options = {}) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.disabled = Boolean(options.disabled);
+        button.className = `min-w-8 px-2.5 py-1.5 border rounded transition ${
+          options.current
+            ? 'bg-blue-600 border-blue-600 text-white'
+            : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-100'
+        } disabled:opacity-50 disabled:cursor-not-allowed`;
+        if (options.current) button.setAttribute('aria-current', 'page');
+        button.setAttribute('aria-label', options.ariaLabel || `Halaman ${page}`);
+        if (!button.disabled && !options.current) {
+          button.addEventListener('click', () => {
+            currentTablePage = page;
+            renderTable();
+          });
+        }
+        return button;
+      };
+
+      pagination.appendChild(createButton('‹', currentTablePage - 1, {
+        disabled: currentTablePage === 1,
+        ariaLabel: 'Halaman sebelumnya'
+      }));
+
+      const pageNumbers = new Set([1, totalPages]);
+      for (let page = Math.max(2, currentTablePage - 2); page <= Math.min(totalPages - 1, currentTablePage + 2); page++) {
+        pageNumbers.add(page);
+      }
+
+      let previousPage = 0;
+      Array.from(pageNumbers).sort((a, b) => a - b).forEach(page => {
+        if (previousPage && page - previousPage > 1) {
+          const ellipsis = document.createElement('span');
+          ellipsis.textContent = '…';
+          ellipsis.className = 'px-1 text-gray-500';
+          pagination.appendChild(ellipsis);
+        }
+        pagination.appendChild(createButton(String(page), page, { current: page === currentTablePage }));
+        previousPage = page;
+      });
+
+      pagination.appendChild(createButton('›', currentTablePage + 1, {
+        disabled: currentTablePage === totalPages,
+        ariaLabel: 'Halaman berikutnya'
+      }));
+    }
+
+    function getDriveFileId(fileUrl) {
+      const url = String(fileUrl || '').trim();
+      if (!/^https:\/\/drive\.google\.com\//i.test(url)) return '';
+      const pathMatch = url.match(/\/file\/d\/([A-Za-z0-9_-]+)/i);
+      const queryMatch = url.match(/[?&]id=([A-Za-z0-9_-]+)/i);
+      return pathMatch ? pathMatch[1] : queryMatch ? queryMatch[1] : '';
+    }
+
+    function renderPhotoCard(label, fileUrl) {
+      const escapedLabel = escapeHtml(label);
+      if (!fileUrl) {
+        return `<div class="border rounded p-2"><p class="mb-1 font-medium">${escapedLabel}</p><span class="text-gray-400">Tidak ada foto</span></div>`;
+      }
+
+      const fileId = getDriveFileId(fileUrl);
+      if (!fileId) {
+        return `<div class="border rounded p-2"><p class="mb-1 font-medium">${escapedLabel}</p><span class="text-red-600">Link Google Drive tidak valid</span></div>`;
+      }
+
+      const encodedId = encodeURIComponent(fileId);
+      const previewUrl = `https://drive.google.com/thumbnail?id=${encodedId}&sz=w1200`;
+      const fallbackPreviewUrl = `https://drive.google.com/uc?export=view&id=${encodedId}`;
+      const downloadUrl = `https://drive.google.com/uc?export=download&id=${encodedId}`;
+      const driveUrl = `https://drive.google.com/file/d/${encodedId}/view`;
+      return `
+        <div class="border rounded p-2 flex flex-col gap-2">
+          <p class="font-medium">${escapedLabel}</p>
+          <a href="${driveUrl}" target="_blank" rel="noopener noreferrer" aria-label="Buka ${escapedLabel} di Google Drive">
+            <img src="${previewUrl}" data-fallback-src="${fallbackPreviewUrl}" alt="${escapedLabel}" loading="lazy" class="photo-preview mx-auto max-h-64 w-full rounded bg-gray-50 object-contain">
+          </a>
+          <p class="photo-preview-error hidden text-xs text-amber-700">Pratinjau tidak dapat dimuat. Periksa akses file di Google Drive.</p>
+          <div class="flex flex-wrap justify-center gap-3 text-xs">
+            <a href="${downloadUrl}" class="inline-flex items-center gap-1 rounded bg-blue-600 px-3 py-1.5 font-semibold text-white hover:bg-blue-700">
+              <i class="fa-solid fa-download" aria-hidden="true"></i> Download
+            </a>
+            <a href="${driveUrl}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline">Buka di Drive</a>
+          </div>
+        </div>`;
+    }
+
+    // Modal Detail KPM & Foto
+    function lihatDetail(row) {
+      const content = document.getElementById('modal-content');
+      content.innerHTML = `
+        <div class="grid grid-cols-2 gap-3 text-sm border-b pb-4">
+          <div><span class="text-gray-500 block text-xs">NIK</span><strong>${row.NIK || '-'}</strong></div>
+          <div><span class="text-gray-500 block text-xs">No. Voucher</span><strong>${row.NO_VOUCHER || '-'}</strong></div>
+          <div><span class="text-gray-500 block text-xs">Nama Lengkap</span><strong>${row.NAMA || '-'}</strong></div>
+          <div><span class="text-gray-500 block text-xs">Nominal Bantuan</span><strong class="text-green-600">${formatRp(row.NOMINAL)}</strong></div>
+          <div class="col-span-2"><span class="text-gray-500 block text-xs">Alamat DTKS</span><strong>${row.ALAMAT_DTKS || '-'} (RT ${row.RT || '-'} / RW ${row.RW || '-'}), ${row.NMDESA_DTKS || '-'}, Kec. ${row.NMKEC_DTKS || '-'}, ${row.NMKAB_DTKS || '-'}</strong></div>
+          <div><span class="text-gray-500 block text-xs">Kode Danom / KPRK</span><strong>${row.KODE_DANOM || '-'} / ${row.KODE_KPRK || '-'}</strong></div>
+          <div><span class="text-gray-500 block text-xs">Status & Lokasi Bayar</span><strong>${escapeHtml(row.STATUS_BAYAR || 'BELUM BAYAR')} (${renderPaymentLocation(row.LOKASI_BAYAR)})</strong></div>
+        </div>
+        <div>
+          <h4 class="font-semibold text-sm mb-2">Dokumentasi Foto</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-center text-xs">
+            ${renderPhotoCard('Foto KPM', row.KPM_FOTO)}
+            ${renderPhotoCard('Foto KTP', row.KTP_FOTO)}
+            <div class="border rounded p-2">
+              <p class="mb-1 font-medium">Foto Dokumen</p>
+              ${row.DOK_FOTO ? `<a href="${row.DOK_FOTO}" target="_blank" class="text-blue-600 underline">Buka Link Foto</a>` : '<span class="text-gray-400">Tidak ada foto</span>'}
+            </div>
+          </div>
+        </div>
+      `;
+      content.querySelectorAll('.photo-preview').forEach(image => {
+        image.addEventListener('error', () => {
+          if (image.dataset.fallbackSrc) {
+            image.src = image.dataset.fallbackSrc;
+            image.dataset.fallbackSrc = '';
+            return;
+          }
+          image.classList.add('hidden');
+          image.parentElement.nextElementSibling.classList.remove('hidden');
+        });
+      });
+      document.getElementById('modal-detail').classList.remove('hidden');
+      document.getElementById('modal-detail').classList.add('flex');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-detail').classList.add('hidden');
+      document.getElementById('modal-detail').classList.remove('flex');
+    }
+
+    // Export CSV
+    function exportCSV() {
+      if (filteredData.length === 0) return alert("Tidak ada data untuk diexport.");
+      const headers = ['NIK','NAMA','ALAMAT_DTKS','RW','RT','NMPROP_DTKS','NMKAB_DTKS','NMKEC_DTKS','NMDESA_DTKS','NO_VOUCHER','NOMINAL','NAMA_PROGRAM','TGL_BAYAR','STATUS_BAYAR','KPM_FOTO','KTP_FOTO','DOK_FOTO','LOKASI_BAYAR','KET_GAGAL BAYAR','STATUS_PENERIMA','NIK_PENERIMA','NAMA_PENERIMA','KET_PENERIMA'];
+      const csvRows = [headers.join(',')];
+      
+      filteredData.forEach(r => {
+        const rowValues = Object.create(null);
+        Object.keys(r).forEach(key => {
+          rowValues[key.trim().toUpperCase()] = r[key];
+        });
+        const vals = headers.map(h => {
+          const value = h === 'TGL_BAYAR' ? getPaymentDateKey(rowValues[h]) : rowValues[h];
+          return `"${String(value || '').replace(/"/g, '""')}"`;
+        });
+        csvRows.push(vals.join(','));
+      });
+
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Laporan_PGC_${currentProgram.replace(/\s+/g, '_')}.csv`;
+      a.click();
+    }
+
+    function setReportAccess() {
+      const role = String(currentUser && currentUser.role || '').trim().toLowerCase();
+      const isPetugas = role === 'petugas';
+      const canViewReports = currentUser && REPORT_ROLES.has(role);
+      const canManageUsers = role === 'super_user';
+      const canEnterFailedPayment = FAILED_ENTRY_ROLES.has(role);
+      const canResetPaymentData = role === 'super_user';
+      const perusahaanInstansi = String(currentUser && currentUser.perusahaan_instansi || '').trim().toLowerCase();
+      const canViewOfficeReport = canViewReports && (perusahaanInstansi === 'pos' || perusahaanInstansi.startsWith('pos '));
+      document.getElementById('home-menu-button').classList.toggle('hidden', isPetugas);
+      document.getElementById('report-menu-toggle').classList.toggle('hidden', !canViewReports);
+      document.getElementById('report-nav-group').classList.toggle('hidden', !canViewReports && !isPetugas);
+      document.getElementById('office-report-menu-button').classList.toggle('hidden', !canViewOfficeReport);
+      document.getElementById('region-report-menu-button').classList.toggle('hidden', isPetugas);
+      document.getElementById('daily-report-menu-button').classList.toggle('hidden', !canViewReports && !isPetugas);
+      document.getElementById('failed-report-menu-button').classList.toggle('hidden', !canViewReports);
+      document.getElementById('failed-entry-menu-button').classList.toggle('hidden', !canEnterFailedPayment);
+      document.getElementById('data-reset-menu-button').classList.toggle('hidden', !canResetPaymentData);
+      document.getElementById('user-management-menu-button').classList.toggle('hidden', !canManageUsers);
+      navigateMenu(isPetugas ? 'daily' : 'home');
+    }
+
+    function toggleReportMenu() {
+      const menu = document.getElementById('report-nav-group');
+      const icon = document.getElementById('report-menu-icon');
+      const isHidden = menu.classList.toggle('hidden');
+      icon.classList.toggle('fa-chevron-down', !isHidden);
+      icon.classList.toggle('fa-chevron-right', isHidden);
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[char]);
+    }
+
+    function getPaymentMapUrl(locationValue) {
+      const locationText = String(locationValue || '').trim();
+      const match = locationText.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/) ||
+        locationText.match(/^\s*Lat(?:itude)?\s*:\s*(-?\d+(?:\.\d+)?)\s*,\s*Long(?:itude)?\s*:\s*(-?\d+(?:\.\d+)?)\s*$/i);
+      if (!match) return '';
+
+      const latitude = Number(match[1]);
+      const longitude = Number(match[2]);
+      if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
+          !Number.isFinite(longitude) || longitude < -180 || longitude > 180) return '';
+
+      return `https://www.google.com/maps?q=${encodeURIComponent(`${latitude}, ${longitude}`)}`;
+    }
+
+    function renderPaymentLocation(locationValue) {
+      const label = String(locationValue || '').trim();
+      if (!label) return '-';
+      const mapUrl = getPaymentMapUrl(label);
+      if (!mapUrl) return escapeHtml(label);
+      return `<a href="${mapUrl}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline" title="Buka lokasi di Google Maps">${escapeHtml(label)}</a>`;
+    }
+
+    function renderUserRegistrationForm() {
+      const content = document.getElementById('report-page-content');
+      content.innerHTML = `
+        <form id="user-registration-form" class="bg-white rounded-lg shadow p-6 space-y-4 max-w-2xl">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="register-username" class="block text-sm font-medium mb-1">Username petugas</label>
+              <input id="register-username" name="username" type="text" required minlength="3" maxlength="30" pattern="[A-Za-z0-9._-]{3,30}" autocomplete="off" class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <p class="text-xs text-gray-500 mt-1">3–30 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.</p>
+            </div>
+            <div>
+              <label for="register-name" class="block text-sm font-medium mb-1">Nama petugas</label>
+              <input id="register-name" name="namaPetugas" type="text" required maxlength="100" autocomplete="name" class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label for="register-office" class="block text-sm font-medium mb-1">Kantor</label>
+              <select id="register-office" name="kantor" required disabled class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="">Memuat daftar kantor...</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium mb-1">Role akun</label>
+              <div class="w-full border border-gray-200 rounded px-3 py-2 bg-gray-50 text-gray-700">Petugas</div>
+            </div>
+            <div>
+              <label for="register-password" class="block text-sm font-medium mb-1">Password petugas</label>
+              <div class="relative">
+                <input id="register-password" name="password" type="password" required minlength="8" autocomplete="new-password" class="w-full border border-gray-300 rounded px-3 py-2 pr-10 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button type="button" data-password-toggle="register-password" aria-label="Tampilkan password petugas" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 text-gray-500 hover:text-gray-700">
+                  <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                </button>
+              </div>
+              <p class="text-xs text-gray-500 mt-1">Minimal 8 karakter.</p>
+            </div>
+            <div>
+              <label for="register-password-confirm" class="block text-sm font-medium mb-1">Konfirmasi password petugas</label>
+              <div class="relative">
+                <input id="register-password-confirm" name="passwordConfirm" type="password" required minlength="8" autocomplete="new-password" class="w-full border border-gray-300 rounded px-3 py-2 pr-10 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button type="button" data-password-toggle="register-password-confirm" aria-label="Tampilkan konfirmasi password" aria-pressed="false" class="absolute inset-y-0 right-0 px-3 text-gray-500 hover:text-gray-700">
+                  <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div id="user-registration-message" role="status" aria-live="polite" class="hidden text-sm"></div>
+          <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded font-medium shadow transition">
+            <i class="fa-solid fa-user-plus mr-1"></i> Daftarkan Petugas
+          </button>
+        </form>`;
+      document.getElementById('user-registration-form').addEventListener('submit', submitUserRegistration);
+      document.querySelectorAll('[data-password-toggle]').forEach(button => {
+        button.addEventListener('click', () => {
+          const input = document.getElementById(button.dataset.passwordToggle);
+          const isVisible = input.type === 'password';
+          input.type = isVisible ? 'text' : 'password';
+          button.setAttribute('aria-label', `${isVisible ? 'Sembunyikan' : 'Tampilkan'} ${button.dataset.passwordToggle === 'register-password' ? 'password petugas' : 'konfirmasi password'}`);
+          button.setAttribute('aria-pressed', String(isVisible));
+          button.querySelector('i').className = `fa-solid ${isVisible ? 'fa-eye-slash' : 'fa-eye'}`;
+        });
+      });
+      loadRegistrationOffices();
+    }
+
+    async function loadRegistrationOffices() {
+      const select = document.getElementById('register-office');
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'getOfficeOptions' })
+        });
+        if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
+
+        const result = await response.json();
+        if (result.status !== 'success' || !Array.isArray(result.data)) {
+          throw new Error(result.message || 'Format daftar kantor tidak valid.');
+        }
+
+        const offices = Array.from(new Set(result.data
+          .map(office => String(office || '').trim())
+          .filter(Boolean)));
+        if (offices.length === 0) throw new Error('Tidak ada nama kantor di sheet kode_danom.');
+
+        select.innerHTML = '<option value="">Silakan pilih kantor</option>';
+        offices.forEach(office => {
+          const option = document.createElement('option');
+          option.value = office;
+          option.textContent = office;
+          select.appendChild(option);
+        });
+        select.disabled = false;
+      } catch (error) {
+        select.innerHTML = '<option value="">Daftar kantor gagal dimuat</option>';
+        const message = document.getElementById('user-registration-message');
+        const errorMessage = error && error.message ? error.message : String(error);
+        message.innerText = `Gagal memuat kantor dari sheet kode_danom: ${errorMessage}`;
+        message.className = 'text-sm text-red-700 bg-red-50 border border-red-200 rounded p-3';
+      }
+    }
+
+    async function submitUserRegistration(event) {
+      event.preventDefault();
+      if (!currentUser || currentUser.role !== 'super_user') {
+        alert('Hanya role super_user yang dapat mendaftarkan petugas.');
+        return;
+      }
+
+      const username = document.getElementById('register-username').value.trim();
+      const namaPetugas = document.getElementById('register-name').value.trim();
+      const kantor = document.getElementById('register-office').value.trim();
+      const password = document.getElementById('register-password').value;
+      const passwordConfirm = document.getElementById('register-password-confirm').value;
+      const message = document.getElementById('user-registration-message');
+      const showMessage = (text, success) => {
+        message.innerText = text;
+        message.className = success
+          ? 'text-sm text-green-700 bg-green-50 border border-green-200 rounded p-3'
+          : 'text-sm text-red-700 bg-red-50 border border-red-200 rounded p-3';
+      };
+
+      if (password !== passwordConfirm) {
+        showMessage('Konfirmasi password tidak sama.', false);
+        return;
+      }
+      if (password.trim().length < 8) {
+        showMessage('Password petugas minimal 8 karakter.', false);
+        return;
+      }
+      if (!currentUser.sessionToken) {
+        showMessage('Sesi superuser sudah tidak berlaku. Silakan login kembali.', false);
+        return;
+      }
+
+      showLoading('Mendaftarkan akun petugas...');
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'registerUser',
+            sessionToken: currentUser.sessionToken,
+            username,
+            password: password.trim(),
+            namaPetugas,
+            kantor
+          })
+        });
+        if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
+
+        const result = await response.json();
+        if (result.status !== 'success') {
+          showMessage(result.message || 'Pendaftaran petugas gagal.', false);
+          return;
+        }
+
+        document.getElementById('user-registration-form').reset();
+        showMessage(result.message || 'Akun petugas berhasil didaftarkan.', true);
+      } catch (error) {
+        const errorMessage = error && error.message ? error.message : String(error);
+        showMessage(`Gagal mendaftarkan petugas: ${errorMessage}`, false);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function aggregateBy(rows, getLabel) {
+      const groups = new Map();
+      rows.forEach(row => {
+        const label = String(getLabel(row) || 'Tidak tercatat').trim() || 'Tidak tercatat';
+        if (!groups.has(label)) {
+          groups.set(label, { label, totalKpm: 0, totalRp: 0, paidKpm: 0, paidRp: 0 });
+        }
+        const group = groups.get(label);
+        const amount = Number(row.NOMINAL) || 0;
+        group.totalKpm++;
+        group.totalRp += amount;
+        if (isPaid(row)) {
+          group.paidKpm++;
+          group.paidRp += amount;
+        }
+      });
+      return Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label, 'id'));
+    }
+
+    async function renderOfficeReport() {
+      const requestId = ++officeLookupRequest;
+      const content = document.getElementById('report-page-content');
+      content.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">Memuat referensi kantor dan Kode Danom...</div>';
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'getOfficeLookup' })
+        });
+        if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
+
+        const result = await response.json();
+        if (result.status !== 'success') {
+          throw new Error(result.message || 'Apps Script gagal mengambil data sheet kode_danom.');
+        }
+        if (!Array.isArray(result.data)) {
+          throw new Error('Format data referensi Kode Danom dari Apps Script tidak valid.');
+        }
+        if (requestId !== officeLookupRequest || activeReportPage !== 'office') return;
+
+        const officesByDanom = new Map();
+        const officeGroups = new Map();
+        const getOfficeGroup = (label) => {
+          if (!officeGroups.has(label)) {
+            officeGroups.set(label, {
+              label,
+              allocationKpm: 0,
+              allocationRp: 0,
+              distributedKpm: 0,
+              distributedRp: 0,
+              failedKpm: 0,
+              failedRp: 0,
+              remainingKpm: 0,
+              remainingRp: 0
+            });
+          }
+          return officeGroups.get(label);
+        };
+
+        result.data.forEach(item => {
+          const danom = String(item.danom || '').trim().toUpperCase();
+          const office = String(item.office || '').trim() || 'Nama kantor tidak tercatat';
+          getOfficeGroup(office);
+          if (!danom) return;
+          if (!officesByDanom.has(danom)) officesByDanom.set(danom, new Set());
+          officesByDanom.get(danom).add(office);
+        });
+
+        allData.forEach(row => {
+          const danom = String(row.KODE_DANOM || '').trim().toUpperCase();
+          const offices = officesByDanom.get(danom);
+          let officeLabel;
+          if (!danom) {
+            officeLabel = 'Kode Danom kosong';
+          } else if (!offices) {
+            officeLabel = `Kode Danom tidak ditemukan: ${danom}`;
+          } else if (offices.size > 1) {
+            officeLabel = `Pemetaan ganda ${danom}: ${Array.from(offices).sort().join(' / ')}`;
+          } else {
+            officeLabel = Array.from(offices)[0];
+          }
+          const group = getOfficeGroup(officeLabel);
+          const amount = Number(row.NOMINAL) || 0;
+          const paymentStatus = normalizePaymentStatus(row);
+          group.allocationKpm++;
+          group.allocationRp += amount;
+          if (paymentStatus === 'TERBAYAR') {
+            group.distributedKpm++;
+            group.distributedRp += amount;
+          } else if (paymentStatus === 'GAGAL BAYAR') {
+            group.failedKpm++;
+            group.failedRp += amount;
+          } else {
+            group.remainingKpm++;
+            group.remainingRp += amount;
+          }
+        });
+
+        renderOfficeSummary(Array.from(officeGroups.values()));
+      } catch (error) {
+        if (requestId !== officeLookupRequest || activeReportPage !== 'office') return;
+        const message = error && error.message ? error.message : String(error);
+        content.innerHTML = `
+          <div class="bg-white rounded-lg shadow border-l-4 border-red-500 p-6 text-sm text-red-700">
+            <p class="font-semibold">Gagal memuat referensi kantor dari sheet kode_danom.</p>
+            <p class="mt-1">${escapeHtml(message)}</p>
+            <p class="mt-2 text-gray-600">Periksa header "KPRK / KCP" dan "Kode Danom", lalu pastikan Apps Script sudah diperbarui dan di-deploy ulang.</p>
+          </div>`;
+      }
+    }
+
+    function renderOfficeSummary(groups) {
+      const content = document.getElementById('report-page-content');
+      if (groups.length === 0) {
+        content.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">Tidak ada nama kantor di sheet kode_danom.</div>';
+        return;
+      }
+
+      groups.sort((a, b) => a.label.localeCompare(b.label, 'id'));
+      const totals = groups.reduce((sum, group) => {
+        Object.keys(sum).forEach(key => {
+          sum[key] += group[key];
+        });
+        return sum;
+      }, {
+        allocationKpm: 0,
+        allocationRp: 0,
+        distributedKpm: 0,
+        distributedRp: 0,
+        failedKpm: 0,
+        failedRp: 0,
+        remainingKpm: 0,
+        remainingRp: 0
+      });
+
+      const renderRow = (group, isTotal) => {
+        const percentage = group.allocationKpm
+          ? Math.min(100, (group.distributedKpm / group.allocationKpm) * 100)
+          : 0;
+        const rowClass = isTotal ? 'bg-gray-200 font-bold border-t-2 border-gray-400' : 'border-t border-gray-200';
+        return `
+          <tr class="${rowClass}">
+            <td class="px-3 py-2 font-medium">${escapeHtml(group.label)}</td>
+            <td class="px-3 py-2 text-right">${group.allocationKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right">${formatRp(group.allocationRp)}</td>
+            <td class="px-3 py-2 text-right text-green-700">${group.distributedKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right text-green-700">${formatRp(group.distributedRp)}</td>
+            <td class="px-3 py-2 text-right text-red-700">${group.failedKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right text-red-700">${formatRp(group.failedRp)}</td>
+            <td class="px-3 py-2 text-right text-amber-700">${group.remainingKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right text-amber-700">${formatRp(group.remainingRp)}</td>
+            <td class="px-3 py-2">
+              <div class="flex items-center gap-2 min-w-32">
+                <span class="w-14 text-right">${percentage.toFixed(2)}%</span>
+                <div class="h-3 flex-1 bg-gray-200 rounded overflow-hidden">
+                  <div class="h-full bg-green-500" style="width: ${percentage}%"></div>
+                </div>
+              </div>
+            </td>
+          </tr>`;
+      };
+
+      const rowsHtml = groups.map(group => renderRow(group, false)).join('');
+      content.innerHTML = `
+        <div class="bg-white rounded-lg shadow overflow-x-auto">
+          <table class="w-full text-xs text-left whitespace-nowrap">
+            <thead class="bg-gray-200 text-gray-800 uppercase">
+              <tr>
+                <th rowspan="2" class="px-3 py-2 border border-gray-300">KPRK / KCP</th>
+                <th rowspan="2" class="px-3 py-2 text-right border border-gray-300">KPM</th>
+                <th rowspan="2" class="px-3 py-2 text-right border border-gray-300">Nominal</th>
+                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Total Disalurkan</th>
+                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Gagal Bayar</th>
+                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Sisa</th>
+                <th rowspan="2" class="px-3 py-2 text-center border border-gray-300">% Disalurkan</th>
+              </tr>
+              <tr>
+                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
+                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
+                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
+                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
+                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
+                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+              ${renderRow({ label: 'Grand Total', ...totals }, true)}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function renderRegionReport() {
+      const content = document.getElementById('report-page-content');
+      content.innerHTML = `
+        <section class="mb-4 rounded-lg bg-white p-4 shadow">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <label class="text-sm font-medium text-gray-700">
+              Tanggal awal
+              <input id="region-date-from" type="date" class="mt-1 w-full rounded border border-gray-300 px-3 py-2">
+            </label>
+            <label class="text-sm font-medium text-gray-700">
+              Tanggal akhir
+              <input id="region-date-to" type="date" class="mt-1 w-full rounded border border-gray-300 px-3 py-2">
+            </label>
+            <label class="text-sm font-medium text-gray-700">
+              Kabupaten
+              <select id="region-county-filter" class="mt-1 w-full rounded border border-gray-300 px-3 py-2"></select>
+            </label>
+            <label class="text-sm font-medium text-gray-700">
+              Kecamatan
+              <select id="region-district-filter" class="mt-1 w-full rounded border border-gray-300 px-3 py-2"></select>
+            </label>
+            <div class="flex items-end">
+              <button id="region-filter-reset" type="button" class="w-full rounded border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50">Reset filter</button>
+            </div>
+          </div>
+          <p class="mt-3 text-xs text-gray-500">Rentang tanggal menyaring seluruh data berdasarkan tanggal bayar sebelum rekap dihitung.</p>
+        </section>
+        <div id="region-report-results"></div>`;
+
+      setRegionFilterOptions('region-county-filter', 'Semua Kabupaten', allData.map(row => row.NMKAB_DTKS));
+      populateRegionDistrictFilter('');
+
+      document.getElementById('region-county-filter').addEventListener('change', () => {
+        const selectedDistrict = document.getElementById('region-district-filter').value;
+        populateRegionDistrictFilter(selectedDistrict);
+        updateRegionReport();
+      });
+      ['region-date-from', 'region-date-to', 'region-district-filter'].forEach(id => {
+        document.getElementById(id).addEventListener('change', updateRegionReport);
+      });
+      document.getElementById('region-filter-reset').addEventListener('click', () => {
+        document.getElementById('region-date-from').value = '';
+        document.getElementById('region-date-to').value = '';
+        document.getElementById('region-county-filter').value = '';
+        populateRegionDistrictFilter('');
+        updateRegionReport();
+      });
+      updateRegionReport();
+    }
+
+    function setRegionFilterOptions(selectId, placeholder, values, selectedValue) {
+      const select = document.getElementById(selectId);
+      select.innerHTML = '';
+      const defaultOption = document.createElement('option');
+      defaultOption.value = '';
+      defaultOption.textContent = placeholder;
+      select.appendChild(defaultOption);
+      const options = Array.from(new Set(values.map(value => String(value || '').trim()).filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b, 'id'));
+      options.forEach(value => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = value;
+        select.appendChild(option);
+      });
+      select.value = options.includes(selectedValue) ? selectedValue : '';
+    }
+
+    function populateRegionDistrictFilter(selectedDistrict) {
+      const selectedCounty = document.getElementById('region-county-filter').value;
+      const rows = selectedCounty
+        ? allData.filter(row => String(row.NMKAB_DTKS || '').trim() === selectedCounty)
+        : allData;
+      setRegionFilterOptions(
+        'region-district-filter',
+        'Semua Kecamatan',
+        rows.map(row => row.NMKEC_DTKS),
+        selectedDistrict
+      );
+    }
+
+    function updateRegionReport() {
+      const startDate = document.getElementById('region-date-from').value;
+      const endDate = document.getElementById('region-date-to').value;
+      const selectedCounty = document.getElementById('region-county-filter').value;
+      const selectedDistrict = document.getElementById('region-district-filter').value;
+      const results = document.getElementById('region-report-results');
+      if (startDate && endDate && startDate > endDate) {
+        results.innerHTML = '<div class="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">Tanggal awal tidak boleh melewati tanggal akhir.</div>';
+        return;
+      }
+
+      const rows = allData.filter(row => {
+        if (selectedCounty && String(row.NMKAB_DTKS || '').trim() !== selectedCounty) return false;
+        if (selectedDistrict && String(row.NMKEC_DTKS || '').trim() !== selectedDistrict) return false;
+        const paymentDate = getPaymentDateKey(row.TGL_BAYAR);
+        if ((startDate || endDate) && !paymentDate) return false;
+        if (startDate && paymentDate < startDate) return false;
+        if (endDate && paymentDate > endDate) return false;
+        return true;
+      });
+      renderRegionReportTable(rows);
+    }
+
+    function renderRegionReportTable(rows) {
+      const groupsByRegion = new Map();
+      rows.forEach(row => {
+        const group = {
+          kab: String(row.NMKAB_DTKS || '').trim() || 'Tidak tercatat',
+          kec: String(row.NMKEC_DTKS || '').trim() || 'Tidak tercatat',
+          desa: String(row.NMDESA_DTKS || '').trim() || 'Tidak tercatat'
+        };
+        const key = JSON.stringify([group.kab, group.kec, group.desa]);
+        if (!groupsByRegion.has(key)) {
+          groupsByRegion.set(key, {
+            ...group,
+            allocationKpm: 0,
+            allocationRp: 0,
+            distributedKpm: 0,
+            distributedRp: 0,
+            failedKpm: 0,
+            failedRp: 0,
+            remainingKpm: 0,
+            remainingRp: 0
+          });
+        }
+
+        const totals = groupsByRegion.get(key);
+        const amount = Number(row.NOMINAL) || 0;
+        const paymentStatus = normalizePaymentStatus(row);
+        totals.allocationKpm++;
+        totals.allocationRp += amount;
+        if (paymentStatus === 'TERBAYAR') {
+          totals.distributedKpm++;
+          totals.distributedRp += amount;
+        } else if (paymentStatus === 'GAGAL BAYAR') {
+          totals.failedKpm++;
+          totals.failedRp += amount;
+        } else {
+          totals.remainingKpm++;
+          totals.remainingRp += amount;
+        }
+      });
+
+      const content = document.getElementById('region-report-results');
+      const groups = Array.from(groupsByRegion.values()).sort((a, b) =>
+        a.kab.localeCompare(b.kab, 'id') ||
+        a.kec.localeCompare(b.kec, 'id') ||
+        a.desa.localeCompare(b.desa, 'id')
+      );
+      if (groups.length === 0) {
+        content.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">Tidak ada data wilayah untuk program ini.</div>';
+        return;
+      }
+
+      const totalFields = [
+        'allocationKpm', 'allocationRp', 'distributedKpm', 'distributedRp',
+        'failedKpm', 'failedRp', 'remainingKpm', 'remainingRp'
+      ];
+      const grandTotal = groups.reduce((sum, group) => {
+        totalFields.forEach(field => { sum[field] += group[field]; });
+        return sum;
+      }, Object.fromEntries(totalFields.map(field => [field, 0])));
+
+      const renderRow = (group, isTotal) => {
+        const percentage = group.allocationKpm
+          ? Math.min(100, (group.distributedKpm / group.allocationKpm) * 100)
+          : 0;
+        const regionCells = isTotal
+          ? '<td colspan="3" class="px-3 py-2 font-bold">Grand Total</td>'
+          : `
+              <td class="px-3 py-2">${escapeHtml(group.kab)}</td>
+              <td class="px-3 py-2">${escapeHtml(group.kec)}</td>
+              <td class="px-3 py-2">${escapeHtml(group.desa)}</td>`;
+        const rowClass = isTotal ? 'bg-gray-200 font-bold border-t-2 border-gray-400' : 'border-t border-gray-200';
+        return `
+          <tr class="${rowClass}">
+            ${regionCells}
+            <td class="px-3 py-2 text-right">${group.allocationKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right">${formatRp(group.allocationRp)}</td>
+            <td class="px-3 py-2 text-right text-green-700">${group.distributedKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right text-green-700">${formatRp(group.distributedRp)}</td>
+            <td class="px-3 py-2 text-right text-red-700">${group.failedKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right text-red-700">${formatRp(group.failedRp)}</td>
+            <td class="px-3 py-2 text-right text-amber-700">${group.remainingKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right text-amber-700">${formatRp(group.remainingRp)}</td>
+            <td class="px-3 py-2">
+              <div class="flex items-center gap-2 min-w-32">
+                <span class="w-14 text-right">${percentage.toFixed(2)}%</span>
+                <div class="h-3 flex-1 bg-gray-200 rounded overflow-hidden">
+                  <div class="h-full bg-green-500" style="width: ${percentage}%"></div>
+                </div>
+              </div>
+            </td>
+          </tr>`;
+      };
+
+      content.innerHTML = `
+        <div class="bg-white rounded-lg shadow overflow-x-auto">
+          <table class="w-full text-xs text-left whitespace-nowrap">
+            <thead class="bg-gray-200 text-gray-800 uppercase">
+              <tr>
+                <th rowspan="2" class="px-3 py-2 border border-gray-300">KAB</th>
+                <th rowspan="2" class="px-3 py-2 border border-gray-300">KEC</th>
+                <th rowspan="2" class="px-3 py-2 border border-gray-300">DESA</th>
+                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Alokasi</th>
+                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Realisasi Salur</th>
+                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Gagal Salur</th>
+                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Sisa Salur</th>
+                <th rowspan="2" class="px-3 py-2 text-center border border-gray-300">Persentase Salur</th>
+              </tr>
+              <tr>
+                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
+                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
+                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
+                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
+                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
+                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
+                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
+                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${groups.map(group => renderRow(group, false)).join('')}
+              ${renderRow({ ...grandTotal }, true)}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function getPaymentDateKey(value) {
+      const text = String(value == null ? '' : value).trim();
+      if (!text) return '';
+
+      const isoDate = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoDate) return `${isoDate[1]}-${isoDate[2]}-${isoDate[3]}`;
+
+      const localDate = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (localDate) {
+        return `${localDate[3]}-${localDate[2].padStart(2, '0')}-${localDate[1].padStart(2, '0')}`;
+      }
+
+      const parsedDate = new Date(text);
+      if (Number.isNaN(parsedDate.getTime())) return '';
+      return `${parsedDate.getFullYear()}-${String(parsedDate.getMonth() + 1).padStart(2, '0')}-${String(parsedDate.getDate()).padStart(2, '0')}`;
+    }
+
+    function populateDailyFilter(selectId, placeholder, values) {
+      const select = document.getElementById(selectId);
+      select.replaceChildren();
+      const defaultOption = document.createElement('option');
+      defaultOption.value = '';
+      defaultOption.textContent = placeholder;
+      select.appendChild(defaultOption);
+
+      Array.from(new Set(values.map(value => String(value || '').trim()).filter(Boolean)))
+        .sort((a, b) => a.localeCompare(b, 'id'))
+        .forEach(value => {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = value;
+          select.appendChild(option);
+        });
+    }
+
+    function isCurrentPetugasPayment(row) {
+      if (String(currentUser && currentUser.role || '').trim().toLowerCase() !== 'petugas') return true;
+      const officerName = String(currentUser.nama_petugas || currentUser.username || '')
+        .trim().replace(/\s+/g, ' ').toLowerCase();
+      const paymentOfficer = String(row.PETUGAS_BAYAR || '')
+        .trim().replace(/\s+/g, ' ').toLowerCase();
+      return Boolean(officerName) && paymentOfficer === officerName;
+    }
+
+    function renderDailyRealization() {
+      const content = document.getElementById('report-page-content');
+      const paidRows = allData.filter(row => isPaid(row) && isCurrentPetugasPayment(row));
+      dailyRealizationPage = 1;
+      content.innerHTML = `
+        <section class="mb-4 rounded-lg bg-white p-4 shadow">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <label class="text-sm font-medium text-gray-700">
+              Tanggal awal
+              <input id="daily-date-from" type="date" class="mt-1 w-full rounded border border-gray-300 px-3 py-2">
+            </label>
+            <label class="text-sm font-medium text-gray-700">
+              Tanggal akhir
+              <input id="daily-date-to" type="date" class="mt-1 w-full rounded border border-gray-300 px-3 py-2">
+            </label>
+            <label class="text-sm font-medium text-gray-700">
+              Kantor bayar
+              <select id="daily-office-filter" class="mt-1 w-full rounded border border-gray-300 px-3 py-2"></select>
+            </label>
+            <label class="text-sm font-medium text-gray-700">
+              Petugas bayar
+              <select id="daily-officer-filter" class="mt-1 w-full rounded border border-gray-300 px-3 py-2"></select>
+            </label>
+            <div class="flex items-end">
+              <button id="daily-filter-reset" type="button" class="w-full rounded border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50">Reset filter</button>
+            </div>
+          </div>
+        </section>
+        <div id="daily-realization-results"></div>`;
+
+      populateDailyFilter('daily-office-filter', 'Semua kantor', paidRows.map(row => row.KANTOR_BAYAR));
+      populateDailyFilter('daily-officer-filter', 'Semua petugas', paidRows.map(row => row.PETUGAS_BAYAR));
+
+      ['daily-date-from', 'daily-date-to', 'daily-office-filter', 'daily-officer-filter'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          dailyRealizationPage = 1;
+          updateDailyRealizationResults();
+        });
+      });
+      document.getElementById('daily-filter-reset').addEventListener('click', () => {
+        document.getElementById('daily-date-from').value = '';
+        document.getElementById('daily-date-to').value = '';
+        document.getElementById('daily-office-filter').value = '';
+        document.getElementById('daily-officer-filter').value = '';
+        dailyRealizationPage = 1;
+        updateDailyRealizationResults();
+      });
+      updateDailyRealizationResults();
+    }
+
+    function updateDailyRealizationResults() {
+      const results = document.getElementById('daily-realization-results');
+      const startDate = document.getElementById('daily-date-from').value;
+      const endDate = document.getElementById('daily-date-to').value;
+      const selectedOffice = document.getElementById('daily-office-filter').value;
+      const selectedOfficer = document.getElementById('daily-officer-filter').value;
+      if (startDate && endDate && startDate > endDate) {
+        results.innerHTML = '<div class="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">Tanggal awal tidak boleh melewati tanggal akhir.</div>';
+        return;
+      }
+
+      const rows = allData.filter(row => {
+        if (!isPaid(row) || !isCurrentPetugasPayment(row)) return false;
+        const paymentDate = getPaymentDateKey(row.TGL_BAYAR);
+        if ((startDate || endDate) && !paymentDate) return false;
+        if (startDate && paymentDate < startDate) return false;
+        if (endDate && paymentDate > endDate) return false;
+        if (selectedOffice && String(row.KANTOR_BAYAR || '').trim() !== selectedOffice) return false;
+        if (selectedOfficer && String(row.PETUGAS_BAYAR || '').trim() !== selectedOfficer) return false;
+        return true;
+      });
+
+      const pageSize = 20;
+      const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+      dailyRealizationPage = Math.min(dailyRealizationPage, totalPages);
+      const startIndex = (dailyRealizationPage - 1) * pageSize;
+      const displayRows = rows.slice(startIndex, startIndex + pageSize);
+      const totalNominal = rows.reduce((total, row) => total + (Number(row.NOMINAL) || 0), 0);
+      const rowsHtml = displayRows.map((row, index) => `
+        <tr class="border-t border-gray-200">
+          <td class="px-3 py-2">${startIndex + index + 1}</td>
+          <td class="px-3 py-2">${escapeHtml(row.NIK || '-')}<div class="text-xs text-gray-500">Voucher: ${escapeHtml(row.NO_VOUCHER || '-')}</div></td>
+          <td class="px-3 py-2 font-medium">${escapeHtml(row.NAMA || '-')}</td>
+          <td class="px-3 py-2">${escapeHtml(row.ALAMAT_DTKS || '-')}</td>
+          <td class="px-3 py-2">${escapeHtml(row.NMDESA_DTKS || '-')}</td>
+          <td class="px-3 py-2">${escapeHtml(row.NMKEC_DTKS || '-')}</td>
+          <td class="px-3 py-2">${escapeHtml(row.NMKAB_DTKS || '-')}</td>
+          <td class="px-3 py-2">${escapeHtml(row.STATUS_BAYAR || '-')}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(getPaymentDateKey(row.TGL_BAYAR) || '-')}</td>
+          <td class="px-3 py-2">${escapeHtml(row.PETUGAS_BAYAR || '-')}</td>
+          <td class="px-3 py-2">${escapeHtml(row.KANTOR_BAYAR || '-')}</td>
+        </tr>`).join('');
+
+      results.innerHTML = `
+        <div class="overflow-x-auto rounded-lg bg-white shadow">
+          <table class="w-full whitespace-nowrap text-left text-xs sm:text-sm">
+            <thead class="bg-gray-100 text-xs uppercase text-gray-600">
+              <tr>
+                <th class="px-3 py-3">No</th>
+                <th class="px-3 py-3">NIK / Voucher</th>
+                <th class="px-3 py-3">Nama KPM</th>
+                <th class="px-3 py-3">Alamat</th>
+                <th class="px-3 py-3">Desa/Kelurahan</th>
+                <th class="px-3 py-3">Kecamatan</th>
+                <th class="px-3 py-3">Kabupaten</th>
+                <th class="px-3 py-3">Status Bayar</th>
+                <th class="px-3 py-3">Tanggal Bayar</th>
+                <th class="px-3 py-3">Petugas Bayar</th>
+                <th class="px-3 py-3">Kantor Bayar</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml || '<tr><td colspan="11" class="px-3 py-8 text-center text-gray-500">Tidak ada data pembayaran sesuai filter.</td></tr>'}</tbody>
+            <tfoot class="border-t-2 border-gray-400 bg-gray-100 font-bold">
+              <tr>
+                <td colspan="3" class="px-3 py-3">Total Realisasi</td>
+                <td colspan="4" class="px-3 py-3">${rows.length.toLocaleString('id-ID')} KPM</td>
+                <td colspan="4" class="px-3 py-3 text-right">Jumlah Nominal: ${formatRp(totalNominal)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
+          <span>Menampilkan ${rows.length ? startIndex + 1 : 0}–${Math.min(startIndex + pageSize, rows.length)} dari ${rows.length} pembayaran</span>
+          <div id="daily-realization-pagination" class="flex items-center gap-2"></div>
+        </div>`;
+
+      if (totalPages > 1) {
+        const pagination = document.getElementById('daily-realization-pagination');
+        const previousButton = document.createElement('button');
+        previousButton.type = 'button';
+        previousButton.textContent = '‹ Sebelumnya';
+        previousButton.disabled = dailyRealizationPage === 1;
+        previousButton.className = 'rounded border border-gray-300 px-3 py-1.5 hover:bg-gray-50 disabled:opacity-50';
+        previousButton.addEventListener('click', () => {
+          dailyRealizationPage--;
+          updateDailyRealizationResults();
+        });
+        const pageLabel = document.createElement('span');
+        pageLabel.textContent = `Halaman ${dailyRealizationPage} dari ${totalPages}`;
+        const nextButton = document.createElement('button');
+        nextButton.type = 'button';
+        nextButton.textContent = 'Berikutnya ›';
+        nextButton.disabled = dailyRealizationPage === totalPages;
+        nextButton.className = 'rounded border border-gray-300 px-3 py-1.5 hover:bg-gray-50 disabled:opacity-50';
+        nextButton.addEventListener('click', () => {
+          dailyRealizationPage++;
+          updateDailyRealizationResults();
+        });
+        pagination.append(previousButton, pageLabel, nextButton);
+      }
+    }
+
+    function renderDataReport(rows, emptyMessage) {
+      const content = document.getElementById('report-page-content');
+      if (rows.length === 0) {
+        content.innerHTML = `<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">${escapeHtml(emptyMessage)}</div>`;
+        return;
+      }
+      const displayRows = rows.slice(0, 200);
+      const rowsHtml = displayRows.map((row, index) => `
+        <tr class="border-t border-gray-200">
+          <td class="px-4 py-3">${index + 1}</td>
+          <td class="px-4 py-3">${escapeHtml(row.NIK || '-')}<div class="text-xs text-gray-500">Vch: ${escapeHtml(row.NO_VOUCHER || '-')}</div></td>
+          <td class="px-4 py-3 font-medium">${escapeHtml(row.NAMA || '-')}</td>
+          <td class="px-4 py-3">${escapeHtml(row.NMDESA_DTKS || '-')}<div class="text-xs text-gray-500">Kec. ${escapeHtml(row.NMKEC_DTKS || '-')}</div></td>
+          <td class="px-4 py-3 text-right">${formatRp(row.NOMINAL)}</td>
+          <td class="px-4 py-3">${escapeHtml(row.STATUS_BAYAR || 'BELUM BAYAR')}</td>
+          <td class="px-4 py-3">${escapeHtml(getPaymentDateKey(row.TGL_BAYAR) || '-')}</td>
+          <td class="px-4 py-3">${escapeHtml(row['KET_GAGAL BAYAR'] || '-')}</td>
+        </tr>`).join('');
+      content.innerHTML = `
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left whitespace-nowrap">
+              <thead class="bg-gray-100 text-gray-600 uppercase text-xs">
+                <tr>
+                  <th class="px-4 py-3">No</th><th class="px-4 py-3">NIK / Voucher</th>
+                  <th class="px-4 py-3">Nama KPM</th><th class="px-4 py-3">Wilayah</th>
+                  <th class="px-4 py-3 text-right">Nominal</th><th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3">Tanggal Bayar</th><th class="px-4 py-3">Keterangan</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <div class="px-4 py-3 bg-gray-50 border-t text-xs text-gray-500">
+            Menampilkan ${displayRows.length} dari ${rows.length} data
+          </div>
+        </div>`;
+    }
+
+    function renderPaymentReport() {
+      const paidRows = allData.filter(isPaid);
+      const groups = aggregateBy(paidRows, row => row.LOKASI_BAYAR || 'Lokasi tidak tercatat');
+      const content = document.getElementById('report-page-content');
+      if (groups.length === 0) {
+        content.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">Belum ada data pembayaran yang berhasil pada program ini.</div>';
+        return;
+      }
+      const rowsHtml = groups.map(group => `
+        <tr class="border-t border-gray-200">
+          <td class="px-4 py-3 font-medium">${escapeHtml(group.label)}</td>
+          <td class="px-4 py-3 text-right">${group.paidKpm.toLocaleString('id-ID')}</td>
+          <td class="px-4 py-3 text-right">${formatRp(group.paidRp)}</td>
+        </tr>`).join('');
+      content.innerHTML = `
+        <div class="bg-white rounded-lg shadow overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-gray-100 text-gray-600 uppercase text-xs">
+              <tr><th class="px-4 py-3">Lokasi Bayar</th><th class="px-4 py-3 text-right">KPM Dibayar</th><th class="px-4 py-3 text-right">Total Pembayaran</th></tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+    }
+
+    function setFailedEntryMessage(message, type) {
+      const element = document.getElementById('failed-entry-message');
+      if (!element) return;
+      const isError = type === 'error';
+      const isSuccess = type === 'success';
+      element.innerText = message || '';
+      element.classList.toggle('hidden', !message);
+      element.classList.toggle('text-red-700', isError);
+      element.classList.toggle('bg-red-50', isError);
+      element.classList.toggle('border-red-200', isError);
+      element.classList.toggle('text-green-700', isSuccess);
+      element.classList.toggle('bg-green-50', isSuccess);
+      element.classList.toggle('border-green-200', isSuccess);
+      element.classList.toggle('text-blue-700', !isError && !isSuccess);
+      element.classList.toggle('bg-blue-50', !isError && !isSuccess);
+      element.classList.toggle('border-blue-200', !isError && !isSuccess);
+    }
+
+    function renderFailedEntryForm() {
+      const content = document.getElementById('report-page-content');
+      content.innerHTML = `
+        <div class="bg-white rounded-lg shadow p-5 space-y-5">
+          <form id="failed-entry-search-form" class="flex flex-col sm:flex-row gap-3">
+            <label for="failed-entry-identifier" class="sr-only">NIK atau nomor voucher</label>
+            <input id="failed-entry-identifier" type="text" required autocomplete="off"
+              placeholder="Masukkan NIK atau nomor voucher"
+              class="flex-1 border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button id="failed-entry-search-button" type="submit"
+              class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-4 py-2 rounded text-sm">
+              <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari Data
+            </button>
+          </form>
+          <div id="failed-entry-message" class="hidden border rounded px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+          <section id="failed-entry-details" class="hidden border-t pt-5 space-y-4">
+            <div id="failed-entry-kpm-details" class="grid sm:grid-cols-2 gap-3 text-sm"></div>
+            <form id="failed-entry-save-form" class="space-y-4">
+              <div>
+                <label for="failed-entry-reason" class="block text-sm font-medium mb-1">Keterangan</label>
+                <select id="failed-entry-reason" required class="w-full sm:max-w-md border border-gray-300 rounded px-3 py-2 text-sm">
+                  <option value="">Pilih keterangan</option>
+                  <option value="Hold Atas Permintaan Pusat">Hold Atas Permintaan Pusat</option>
+                  <option value="KPM-NIK Beda dengan Danom">KPM-NIK Beda dengan Danom</option>
+                  <option value="KPM - Sudah Resign">KPM - Sudah Resign</option>
+                  <option value="KPM Meninggal KK Tunggal">KPM Meninggal KK Tunggal</option>
+                  <option value="KPM Alamat tidak ditemukan">KPM Alamat tidak ditemukan</option>
+                  <option value="KPM Sudah dapat Bantuan PKH/BPNT/BLT DD">KPM Sudah dapat Bantuan PKH/BPNT/BLT DD</option>
+                  <option value="KPM Menolak">KPM Menolak</option>
+                  <option value="Lock Down/PSBB">Lock Down/PSBB</option>
+                  <option value="Penundaan Permintaan Pemda">Penundaan Permintaan Pemda</option>
+                  <option value="Penundaan Karena Cuaca/Force Majeure">Penundaan Karena Cuaca/Force Majeure</option>
+                  <option value="KPM Pindah Alamat">KPM Pindah Alamat</option>
+                  <option value="KPM PNS, TNI, POLRI, DPR, Tenaga Honorer PEMDA">KPM PNS, TNI, POLRI, DPR, Tenaga Honorer PEMDA</option>
+                  <option value="KPM di luar kota">KPM di luar kota</option>
+                  <option value="KPM Ganda dalam 1 KK">KPM Ganda dalam 1 KK</option>
+                  <option value="KPM Mampu atas info pemda">KPM Mampu atas info pemda</option>
+                  <option value="KPM Dibawah Umur">KPM Dibawah Umur</option>
+                  <option value="Kebijakan Vaksin oleh Pemerintah Setempat">Kebijakan Vaksin oleh Pemerintah Setempat</option>
+                  <option value="KPM Meninggal Dunia">KPM Meninggal Dunia</option>
+                </select>
+              </div>
+              <div>
+                <label for="failed-entry-pdf" class="block text-sm font-medium mb-1">Berkas PDF</label>
+                <input id="failed-entry-pdf" type="file" accept="application/pdf,.pdf" required
+                  class="block w-full text-sm text-gray-700 file:mr-3 file:rounded file:border-0 file:bg-gray-100 file:px-3 file:py-2">
+                <p class="text-xs text-gray-500 mt-1">Maksimal ukuran berkas 10 MB.</p>
+              </div>
+              <button id="failed-entry-save-button" type="submit"
+                class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white px-5 py-2 rounded text-sm">
+                <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan
+              </button>
+            </form>
+          </section>
+        </div>`;
+
+      document.getElementById('failed-entry-search-form').addEventListener('submit', lookupFailedEntry);
+      document.getElementById('failed-entry-save-form').addEventListener('submit', saveFailedEntry);
+    }
+
+    async function lookupFailedEntry(event) {
+      event.preventDefault();
+      const identifier = document.getElementById('failed-entry-identifier').value.trim();
+      const button = document.getElementById('failed-entry-search-button');
+      const details = document.getElementById('failed-entry-details');
+      failedEntryKpm = null;
+      details.classList.add('hidden');
+      setFailedEntryMessage('', '');
+      button.disabled = true;
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'failedEntryFind',
+            dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
+            program: currentProgram,
+            identifier
+          })
+        });
+        const result = await response.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Data penerima tidak dapat ditemukan.');
+
+        failedEntryKpm = result.data;
+        const address = [failedEntryKpm.alamat, failedEntryKpm.desa, failedEntryKpm.kec, failedEntryKpm.kab]
+          .map(value => String(value || '').trim())
+          .filter(Boolean)
+          .join(', ');
+        document.getElementById('failed-entry-kpm-details').innerHTML = `
+          <div><span class="text-gray-500">NIK / Voucher</span><div class="font-medium">${escapeHtml(failedEntryKpm.nik || '-')} / ${escapeHtml(failedEntryKpm.voucher || '-')}</div></div>
+          <div><span class="text-gray-500">Nama KPM</span><div class="font-medium">${escapeHtml(failedEntryKpm.nama || '-')}</div></div>
+          <div><span class="text-gray-500">Alamat</span><div class="font-medium">${escapeHtml(address || '-')}</div></div>
+          <div><span class="text-gray-500">Nominal</span><div class="font-medium">${escapeHtml(formatRp(failedEntryKpm.nominal))}</div></div>`;
+        details.classList.remove('hidden');
+        setFailedEntryMessage('', '');
+      } catch (error) {
+        setFailedEntryMessage(error.message || 'Gagal mencari data penerima.', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function readFailedEntryPdf(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result !== 'string') {
+            reject(new Error('Berkas PDF tidak dapat dibaca.'));
+            return;
+          }
+          resolve(reader.result);
+        };
+        reader.onerror = () => reject(new Error('Berkas PDF tidak dapat dibaca.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function saveFailedEntry(event) {
+      event.preventDefault();
+      if (!failedEntryKpm) {
+        setFailedEntryMessage('Cari dan pastikan data penerima terlebih dahulu.', 'error');
+        return;
+      }
+
+      const reason = document.getElementById('failed-entry-reason').value;
+      const fileInput = document.getElementById('failed-entry-pdf');
+      const file = fileInput.files[0];
+      if (!file) {
+        setFailedEntryMessage('Pilih berkas PDF sebelum menyimpan.', 'error');
+        return;
+      }
+      if (file.type && file.type.toLowerCase() !== 'application/pdf') {
+        setFailedEntryMessage('Berkas yang dipilih harus berupa PDF.', 'error');
+        return;
+      }
+      if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+        setFailedEntryMessage('Ukuran berkas harus lebih dari 0 dan tidak melebihi 10 MB.', 'error');
+        return;
+      }
+
+      const button = document.getElementById('failed-entry-save-button');
+      button.disabled = true;
+      setFailedEntryMessage('Menyimpan data dan mengunggah PDF...', 'info');
+      try {
+        const documentDataUrl = await readFailedEntryPdf(file);
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'failedEntrySubmit',
+            dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
+            program: currentProgram,
+            nik: failedEntryKpm.nik,
+            reason,
+            documentDataUrl
+          })
+        });
+        const result = await response.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Data gagal bayar tidak dapat disimpan.');
+
+        document.getElementById('failed-entry-search-form').reset();
+        document.getElementById('failed-entry-save-form').reset();
+        document.getElementById('failed-entry-details').classList.add('hidden');
+        failedEntryKpm = null;
+        setFailedEntryMessage(result.message || 'Data gagal bayar berhasil disimpan.', 'success');
+      } catch (error) {
+        setFailedEntryMessage(error.message || 'Gagal menyimpan data gagal bayar.', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function setDataResetMessage(message, type) {
+      const element = document.getElementById('data-reset-message');
+      if (!element) return;
+      const isError = type === 'error';
+      const isSuccess = type === 'success';
+      element.innerText = message || '';
+      element.classList.toggle('hidden', !message);
+      element.classList.toggle('text-red-700', isError);
+      element.classList.toggle('bg-red-50', isError);
+      element.classList.toggle('border-red-200', isError);
+      element.classList.toggle('text-green-700', isSuccess);
+      element.classList.toggle('bg-green-50', isSuccess);
+      element.classList.toggle('border-green-200', isSuccess);
+      element.classList.toggle('text-blue-700', !isError && !isSuccess);
+      element.classList.toggle('bg-blue-50', !isError && !isSuccess);
+      element.classList.toggle('border-blue-200', !isError && !isSuccess);
+    }
+
+    function renderDataResetForm() {
+      dataResetKpm = null;
+      const content = document.getElementById('report-page-content');
+      content.innerHTML = `
+        <div class="space-y-4">
+          <div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            <p class="font-semibold">Hapus hanya data pembayaran untuk satu penerima.</p>
+            <p class="mt-1">Data identitas dan alokasi KPM tetap tersimpan. Tanggal/status/petugas/kantor, foto/dokumen, lokasi, dan keterangan gagal bayar akan dikosongkan. File Drive terkait dipindahkan ke Sampah Drive agar masih dapat dipulihkan.</p>
+          </div>
+          <div class="rounded-lg bg-white p-5 shadow space-y-4">
+            <form id="data-reset-search-form" class="flex flex-col gap-3 sm:flex-row">
+              <label for="data-reset-identifier" class="sr-only">NIK atau nomor voucher</label>
+              <input id="data-reset-identifier" type="text" required autocomplete="off"
+                placeholder="Masukkan NIK atau nomor voucher"
+                class="flex-1 rounded border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <button id="data-reset-search-button" type="submit"
+                class="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700 disabled:opacity-60">
+                <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari Data
+              </button>
+            </form>
+            <div id="data-reset-message" class="hidden rounded border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+            <section id="data-reset-details" class="hidden space-y-4 border-t pt-4">
+              <div id="data-reset-kpm-details" class="grid gap-3 text-sm sm:grid-cols-2"></div>
+              <button id="data-reset-delete-button" type="button"
+                class="rounded bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60">
+                <i class="fa-solid fa-trash-can mr-1"></i> Hapus Data Pembayaran
+              </button>
+            </section>
+          </div>
+        </div>`;
+
+      document.getElementById('data-reset-search-form').addEventListener('submit', searchDataResetCandidate);
+      document.getElementById('data-reset-delete-button').addEventListener('click', clearDataResetCandidate);
+      document.getElementById('data-reset-identifier').addEventListener('input', () => {
+        dataResetKpm = null;
+        document.getElementById('data-reset-details').classList.add('hidden');
+        setDataResetMessage('', '');
+      });
+    }
+
+    async function searchDataResetCandidate(event) {
+      event.preventDefault();
+      const identifier = document.getElementById('data-reset-identifier').value.trim();
+      const button = document.getElementById('data-reset-search-button');
+      dataResetKpm = null;
+      document.getElementById('data-reset-details').classList.add('hidden');
+      setDataResetMessage('', '');
+      button.disabled = true;
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'findDataResetCandidate',
+            dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
+            program: currentProgram,
+            identifier
+          })
+        });
+        const result = await response.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Data penerima tidak dapat ditemukan.');
+
+        dataResetKpm = result.data;
+        const fileCount = [
+          dataResetKpm.hasKpmPhoto,
+          dataResetKpm.hasKtpPhoto,
+          dataResetKpm.hasDocument
+        ].filter(Boolean).length;
+        document.getElementById('data-reset-kpm-details').innerHTML = `
+          <div><span class="text-gray-500">NIK / Voucher</span><div class="font-medium">${escapeHtml(dataResetKpm.nik || '-')} / ${escapeHtml(dataResetKpm.voucher || '-')}</div></div>
+          <div><span class="text-gray-500">Nama KPM</span><div class="font-medium">${escapeHtml(dataResetKpm.nama || '-')}</div></div>
+          <div><span class="text-gray-500">Program</span><div class="font-medium">${escapeHtml(dataResetKpm.program || '-')}</div></div>
+          <div><span class="text-gray-500">Status saat ini</span><div class="font-medium">${escapeHtml(dataResetKpm.statusBayar || 'Belum dibayar')}</div></div>
+          <div><span class="text-gray-500">Keterangan gagal bayar</span><div class="font-medium">${escapeHtml(dataResetKpm.keterangan || '-')}</div></div>
+          <div><span class="text-gray-500">File Drive terkait</span><div class="font-medium">${fileCount} file akan dipindahkan ke Sampah Drive</div></div>`;
+        document.getElementById('data-reset-details').classList.remove('hidden');
+      } catch (error) {
+        setDataResetMessage(error.message || 'Gagal mencari data penerima.', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function clearDataResetCandidate() {
+      if (!dataResetKpm) {
+        setDataResetMessage('Cari dan pastikan data penerima terlebih dahulu.', 'error');
+        return;
+      }
+
+      const confirmed = window.confirm(
+        `Hapus data pembayaran untuk ${dataResetKpm.nama} (${dataResetKpm.nik}) pada program ${dataResetKpm.program}? Data bayar akan dikosongkan dan file terkait dipindahkan ke Sampah Drive.`
+      );
+      if (!confirmed) return;
+
+      const button = document.getElementById('data-reset-delete-button');
+      button.disabled = true;
+      setDataResetMessage('Menghapus data pembayaran dan memindahkan file ke Sampah Drive...', 'info');
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'clearPayoutData',
+            dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
+            program: currentProgram,
+            nik: dataResetKpm.nik
+          })
+        });
+        const result = await response.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Data pembayaran tidak dapat dihapus.');
+
+        document.getElementById('data-reset-search-form').reset();
+        document.getElementById('data-reset-details').classList.add('hidden');
+        dataResetKpm = null;
+        setDataResetMessage(result.message || 'Data pembayaran berhasil dihapus.', 'success');
+        await refreshDashboardData();
+      } catch (error) {
+        setDataResetMessage(error.message || 'Gagal menghapus data pembayaran.', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function navigateMenu(page) {
+      const home = document.getElementById('dashboard-home');
+      const report = document.getElementById('report-page');
+      const role = String(currentUser && currentUser.role || '').trim().toLowerCase();
+
+      if (role === 'petugas' && page !== 'daily') {
+        alert('Role petugas hanya dapat mengakses menu Realisasi Harian.');
+        return;
+      }
+      if (page === 'data-reset') {
+        if (role !== 'super_user') {
+          alert('Hanya role super_user yang dapat menghapus data pembayaran.');
+          return;
+        }
+        activeReportPage = page;
+        home.classList.add('hidden');
+        home.classList.remove('md:flex');
+        report.classList.remove('hidden');
+        document.getElementById('report-page-title').innerText = 'Hapus Data';
+        document.getElementById('report-page-description').innerText = 'Cari KPM berdasarkan NIK atau nomor voucher. Hanya data pembayaran yang dikosongkan.';
+        document.getElementById('report-page-description').classList.remove('hidden');
+        renderDataResetForm();
+        return;
+      }
+
+      if (page === 'failed-entry') {
+        if (!FAILED_ENTRY_ROLES.has(role)) {
+          alert('Role Anda tidak memiliki akses ke menu Entri Gagal Bayar.');
+          return;
+        }
+        activeReportPage = page;
+        home.classList.add('hidden');
+        home.classList.remove('md:flex');
+        report.classList.remove('hidden');
+        document.getElementById('report-page-title').innerText = 'Entri Gagal Bayar';
+        document.getElementById('report-page-description').innerText = 'Cari penerima dengan NIK atau nomor voucher, lalu unggah PDF bukti gagal bayar.';
+        document.getElementById('report-page-description').classList.remove('hidden');
+        renderFailedEntryForm();
+        return;
+      }
+
+      if (page === 'users') {
+        if (!currentUser || currentUser.role !== 'super_user') {
+          alert('Hanya role super_user yang dapat mendaftarkan petugas.');
+          return;
+        }
+        activeReportPage = 'users';
+        home.classList.add('hidden');
+        home.classList.remove('md:flex');
+        report.classList.remove('hidden');
+        document.getElementById('report-page-title').innerText = 'Manajemen Pengguna';
+        const description = document.getElementById('report-page-description');
+        description.innerText = 'Form registrasi akun petugas.';
+        description.classList.remove('hidden');
+        renderUserRegistrationForm();
+        return;
+      }
+
+      if (page !== 'home' && role !== 'petugas' && (!currentUser || !REPORT_ROLES.has(role))) {
+        alert('Role Anda tidak memiliki akses ke menu laporan.');
+        return;
+      }
+      if (page === 'office') {
+        const perusahaanInstansi = String(currentUser && currentUser.perusahaan_instansi || '').trim().toLowerCase();
+        if (perusahaanInstansi !== 'pos' && !perusahaanInstansi.startsWith('pos ')) {
+          alert('Menu Alokasi Realisasi Kantor hanya tersedia untuk perusahaan_instansi POS.');
+          return;
+        }
+      }
+      activeReportPage = page;
+      if (page === 'home') {
+        officeLookupRequest++;
+        report.classList.add('hidden');
+        home.classList.remove('hidden');
+        home.classList.add('md:flex');
+        return;
+      }
+
+      const titles = {
+        office: ['Alokasi Realisasi Kantor', ''],
+        region: ['Alokasi Realisasi Wilayah', 'Rekap alokasi, pembayaran, dan sisa berdasarkan kabupaten, kecamatan, dan desa.'],
+        payment: ['Kinerja Pembayaran', 'Rekap pembayaran berdasarkan lokasi bayar yang tercatat.'],
+        daily: ['Realisasi Harian', 'Data pembayaran berstatus Terbayar dengan filter tanggal, kantor, dan petugas.'],
+        failed: ['Laporan Gagal Bayar', 'Menampilkan data yang status pembayarannya ditandai GAGAL, FAIL, atau ERROR.'],
+      };
+      document.getElementById('report-page-title').innerText = titles[page][0];
+      const description = document.getElementById('report-page-description');
+      description.innerText = titles[page][1];
+      description.classList.toggle('hidden', !titles[page][1]);
+      home.classList.add('hidden');
+      home.classList.remove('md:flex');
+      report.classList.remove('hidden');
+
+      if (page === 'office') {
+        renderOfficeReport();
+      } else if (page === 'region') {
+        renderRegionReport();
+      } else if (page === 'payment') {
+        renderPaymentReport();
+      } else if (page === 'daily') {
+        renderDailyRealization();
+      } else if (page === 'failed') {
+        const failedRows = allData.filter(isFailed);
+        renderDataReport(failedRows, 'Tidak ditemukan data berstatus GAGAL, FAIL, atau ERROR pada program ini.');
+      }
+    }
+
+    // Navigasi
+    function kembaliPilihProgram() {
+      document.getElementById('view-dashboard').classList.add('hidden');
+      document.getElementById('view-program').classList.remove('hidden');
+    }
+
+    function logout() {
+      const dashboardSessionToken = currentUser && currentUser.dashboardSessionToken;
+      if (dashboardSessionToken) {
+        fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'dashboardLogout', dashboardSessionToken })
+        }).catch(error => console.error('Gagal mengakhiri sesi dashboard di server:', error));
+      }
+      currentUser = null;
+      currentProgram = "";
+      allData = [];
+      failedEntryKpm = null;
+      dataResetKpm = null;
+      document.getElementById('form-login').reset();
+      document.getElementById('view-dashboard').classList.add('hidden');
+      document.getElementById('view-program').classList.add('hidden');
+      document.getElementById('view-login').classList.remove('hidden');
+    }
+  </script>
+</body>
+</html>
