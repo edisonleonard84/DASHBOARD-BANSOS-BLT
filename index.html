@@ -993,12 +993,16 @@
     // Export CSV
     function exportCSV() {
       if (filteredData.length === 0) return alert("Tidak ada data untuk diexport.");
-      const headers = ['NIK','NAMA','ALAMAT_DTKS','NMDESA_DTKS','NMKEC_DTKS','KODE_DANOM','NO_VOUCHER','NOMINAL','NAMA_PROGRAM','TGL_BAYAR','STATUS_BAYAR','LOKASI_BAYAR','KPM_FOTO','KTP_FOTO'];
+      const headers = ['NIK','NAMA','ALAMAT_DTKS','RW','RT','NMPROP_DTKS','NMKAB_DTKS','NMKEC_DTKS','NMDESA_DTKS','NO_VOUCHER','NOMINAL','NAMA_PROGRAM','TGL_BAYAR','STATUS_BAYAR','KPM_FOTO','KTP_FOTO','DOK_FOTO','LOKASI_BAYAR','KET_GAGAL BAYAR','STATUS_PENERIMA','NIK_PENERIMA','NAMA_PENERIMA','KET_PENERIMA'];
       const csvRows = [headers.join(',')];
       
       filteredData.forEach(r => {
+        const rowValues = Object.create(null);
+        Object.keys(r).forEach(key => {
+          rowValues[key.trim().toUpperCase()] = r[key];
+        });
         const vals = headers.map(h => {
-          const value = h === 'TGL_BAYAR' ? getPaymentDateKey(r[h]) : r[h];
+          const value = h === 'TGL_BAYAR' ? getPaymentDateKey(rowValues[h]) : rowValues[h];
           return `"${String(value || '').replace(/"/g, '""')}"`;
         });
         csvRows.push(vals.join(','));
