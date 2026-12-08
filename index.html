@@ -298,6 +298,9 @@
               <i class="fa-regular fa-circle w-4 mr-1"></i> Laporan Gagal Bayar
             </button>
           </div>
+          <button id="upload-data-menu-button" type="button" onclick="navigateMenu('upload')" class="hidden w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">
+            <i class="fa-solid fa-file-arrow-up w-5 mr-1"></i> Upload Data
+          </button>
         </nav>
       </aside>
 
@@ -341,34 +344,50 @@
       </div>
 
       <!-- Filter & Pencarian -->
-      <div class="bg-white p-4 rounded-lg shadow flex flex-wrap gap-3 items-center justify-between">
-        <div class="flex flex-wrap gap-3 flex-1">
-          <input type="text" id="filter-search" onkeyup="renderTable(true)" placeholder="Cari NIK, Nama KPM, atau No Voucher..." 
-                 class="border border-gray-300 rounded px-3 py-2 text-sm w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-500">
-          
-          <select id="filter-kabupaten" onchange="renderTable(true)" class="border border-gray-300 rounded px-3 py-2 text-sm">
+      <div class="bg-white p-4 rounded-lg shadow">
+        <div class="flex flex-wrap gap-2 items-end">
+          <label class="block text-xs font-medium text-gray-600">
+            Cari data
+            <input type="text" id="filter-search" onkeyup="renderTable(true)" placeholder="NIK, nama, atau voucher"
+                   class="mt-1 block w-full sm:w-[210px] border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </label>
+
+          <label class="block text-xs font-medium text-gray-600">
+            Tanggal awal
+            <input type="date" id="filter-date-from" onchange="renderTable(true)"
+                   class="mt-1 block w-full sm:w-[145px] border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </label>
+
+          <label class="block text-xs font-medium text-gray-600">
+            Tanggal akhir
+            <input type="date" id="filter-date-to" onchange="renderTable(true)"
+                   class="mt-1 block w-full sm:w-[145px] border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </label>
+
+          <select id="filter-kabupaten" aria-label="Filter kabupaten" onchange="renderTable(true)" class="w-full sm:w-[150px] border border-gray-300 rounded px-3 py-2 text-sm">
             <option value="">Semua Kabupaten</option>
           </select>
 
-          <select id="filter-kecamatan" onchange="renderTable(true)" class="border border-gray-300 rounded px-3 py-2 text-sm">
+          <select id="filter-kecamatan" aria-label="Filter kecamatan" onchange="renderTable(true)" class="w-full sm:w-[150px] border border-gray-300 rounded px-3 py-2 text-sm">
             <option value="">Semua Kecamatan</option>
           </select>
 
-          <select id="filter-desa" onchange="renderTable(true)" class="border border-gray-300 rounded px-3 py-2 text-sm">
+          <select id="filter-desa" aria-label="Filter kelurahan/desa" onchange="renderTable(true)" class="w-full sm:w-[170px] border border-gray-300 rounded px-3 py-2 text-sm">
             <option value="">Semua Kelurahan/Desa</option>
           </select>
 
-          <select id="filter-status" onchange="renderTable(true)" class="border border-gray-300 rounded px-3 py-2 text-sm">
+          <select id="filter-status" aria-label="Filter status pembayaran" onchange="renderTable(true)" class="w-full sm:w-[135px] border border-gray-300 rounded px-3 py-2 text-sm">
             <option value="">Semua Status</option>
             <option value="SUDAH">Sudah Bayar</option>
             <option value="BELUM">Belum Bayar</option>
             <option value="GAGAL">Gagal Bayar</option>
           </select>
-        </div>
 
-        <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded shadow flex items-center gap-2">
-          <i class="fa-solid fa-file-excel"></i> Export CSV
-        </button>
+          <button onclick="exportCSV()" class="sm:ml-auto bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded shadow flex items-center justify-center gap-2">
+            <i class="fa-solid fa-file-excel"></i> Export CSV
+          </button>
+        </div>
+        <p id="dashboard-date-filter-message" class="hidden mt-2 text-xs text-red-600" role="status" aria-live="polite"></p>
       </div>
 
       <!-- Tabel Data KPM -->
@@ -451,6 +470,7 @@
     <p class="text-sm font-medium text-gray-700" id="loading-text">Memuat data...</p>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     // =========================================================================
     // KONFIGURASI URL GOOGLE APPS SCRIPT ANDA
@@ -652,6 +672,8 @@
         };
         const filterState = {
           search: getValue('filter-search'),
+          dateFrom: getValue('filter-date-from'),
+          dateTo: getValue('filter-date-to'),
           kabupaten: getValue('filter-kabupaten'),
           kecamatan: getValue('filter-kecamatan'),
           desa: getValue('filter-desa'),
@@ -671,6 +693,8 @@
         updateProgramHeader();
         populateWilayahFilters();
         document.getElementById('filter-search').value = filterState.search;
+        document.getElementById('filter-date-from').value = filterState.dateFrom;
+        document.getElementById('filter-date-to').value = filterState.dateTo;
         document.getElementById('filter-kabupaten').value = filterState.kabupaten;
         document.getElementById('filter-kecamatan').value = filterState.kecamatan;
         document.getElementById('filter-desa').value = filterState.desa;
@@ -808,19 +832,30 @@
       if (resetPage) currentTablePage = 1;
 
       const search = document.getElementById('filter-search').value.toLowerCase();
+      const startDate = document.getElementById('filter-date-from').value;
+      const endDate = document.getElementById('filter-date-to').value;
       const kabupaten = document.getElementById('filter-kabupaten').value;
       const kec = document.getElementById('filter-kecamatan').value;
       const desa = document.getElementById('filter-desa').value;
       const statusFilter = document.getElementById('filter-status').value;
       const canEditData = String(currentUser && currentUser.role || '').trim().toLowerCase() === 'super_user';
       document.getElementById('edit-data-header').classList.toggle('hidden', !canEditData);
+      const dateFilterMessage = document.getElementById('dashboard-date-filter-message');
+      const invalidDateRange = startDate && endDate && startDate > endDate;
+      dateFilterMessage.textContent = invalidDateRange ? 'Tanggal awal tidak boleh melewati tanggal akhir.' : '';
+      dateFilterMessage.classList.toggle('hidden', !invalidDateRange);
 
-      filteredData = allData.filter(row => {
+      filteredData = invalidDateRange ? [] : allData.filter(row => {
         const matchSearch = 
           String(row.NIK || '').toLowerCase().includes(search) ||
           String(row.NAMA || '').toLowerCase().includes(search) ||
           String(row.NO_VOUCHER || '').toLowerCase().includes(search);
         
+        const paymentDate = getPaymentDateKey(row.TGL_BAYAR);
+        const matchDate = !(startDate || endDate) ||
+          Boolean(paymentDate) &&
+          (!startDate || paymentDate >= startDate) &&
+          (!endDate || paymentDate <= endDate);
         const matchKabupaten = !kabupaten || String(row.NMKAB_DTKS || '').trim() === kabupaten;
         const matchKec = !kec || String(row.NMKEC_DTKS || '').trim() === kec;
         const matchDesa = !desa || String(row.NMDESA_DTKS || '').trim() === desa;
@@ -833,7 +868,7 @@
         if (statusFilter === 'BELUM') matchStatus = !isSudah && !isGagal;
         if (statusFilter === 'GAGAL') matchStatus = isGagal;
 
-        return matchSearch && matchKabupaten && matchKec && matchDesa && matchStatus;
+        return matchSearch && matchDate && matchKabupaten && matchKec && matchDesa && matchStatus;
       });
 
       const tbody = document.getElementById('table-body');
@@ -1177,6 +1212,7 @@
       const canManageUsers = role === 'super_user';
       const canEnterFailedPayment = FAILED_ENTRY_ROLES.has(role);
       const canResetPaymentData = role === 'super_user';
+      const canUploadData = role === 'super_user';
       const perusahaanInstansi = String(currentUser && currentUser.perusahaan_instansi || '').trim().toLowerCase();
       const canViewOfficeReport = canViewReports && (perusahaanInstansi === 'pos' || perusahaanInstansi.startsWith('pos '));
       document.getElementById('home-menu-button').classList.toggle('hidden', isPetugas);
@@ -1186,10 +1222,134 @@
       document.getElementById('region-report-menu-button').classList.toggle('hidden', isPetugas);
       document.getElementById('daily-report-menu-button').classList.toggle('hidden', !canViewReports && !isPetugas);
       document.getElementById('failed-report-menu-button').classList.toggle('hidden', !canViewReports);
+      document.getElementById('upload-data-menu-button').classList.toggle('hidden', !canUploadData);
       document.getElementById('failed-entry-menu-button').classList.toggle('hidden', !canEnterFailedPayment);
       document.getElementById('data-reset-menu-button').classList.toggle('hidden', !canResetPaymentData);
       document.getElementById('user-management-menu-button').classList.toggle('hidden', !canManageUsers);
       navigateMenu(isPetugas ? 'daily' : 'home');
+    }
+
+    function renderUploadDataForm() {
+      const content = document.getElementById('report-page-content');
+      content.innerHTML = `
+        <form id="database-upload-form" class="bg-white rounded-lg shadow p-6 space-y-4 max-w-3xl">
+          <div>
+            <label for="database-upload-file" class="block text-sm font-medium mb-1">File Excel</label>
+            <input id="database-upload-file" type="file" accept=".xlsx,.xls" required
+              class="block w-full text-sm text-gray-700 file:mr-3 file:rounded file:border-0 file:bg-gray-100 file:px-3 file:py-2">
+          </div>
+          <div id="database-upload-message" class="hidden whitespace-pre-line rounded border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+          <button id="database-upload-submit" type="submit"
+            class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-5 py-2 rounded text-sm">
+            <i class="fa-solid fa-file-arrow-up mr-1"></i> Upload Data
+          </button>
+        </form>`;
+      document.getElementById('database-upload-form').addEventListener('submit', uploadDatabaseExcel);
+    }
+
+    function setDatabaseUploadMessage(text, type) {
+      const message = document.getElementById('database-upload-message');
+      if (!message) return;
+      message.textContent = text;
+      message.classList.remove('hidden', 'border-red-200', 'bg-red-50', 'text-red-700', 'border-amber-200', 'bg-amber-50', 'text-amber-800', 'border-green-200', 'bg-green-50', 'text-green-700', 'border-blue-200', 'bg-blue-50', 'text-blue-700');
+      if (type === 'error') {
+        message.classList.add('border-red-200', 'bg-red-50', 'text-red-700');
+      } else if (type === 'warning') {
+        message.classList.add('border-amber-200', 'bg-amber-50', 'text-amber-800');
+      } else if (type === 'info') {
+        message.classList.add('border-blue-200', 'bg-blue-50', 'text-blue-700');
+      } else {
+        message.classList.add('border-green-200', 'bg-green-50', 'text-green-700');
+      }
+    }
+
+    async function uploadDatabaseExcel(event) {
+      event.preventDefault();
+      if (String(currentUser && currentUser.role || '').trim().toLowerCase() !== 'super_user') {
+        setDatabaseUploadMessage('Hanya role super_user yang dapat mengunggah data.', 'error');
+        return;
+      }
+
+      const file = document.getElementById('database-upload-file').files[0];
+      const button = document.getElementById('database-upload-submit');
+      if (!file) {
+        setDatabaseUploadMessage('Pilih file Excel terlebih dahulu.', 'error');
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setDatabaseUploadMessage('Ukuran file maksimal 10 MB.', 'error');
+        return;
+      }
+      if (typeof XLSX === 'undefined') {
+        setDatabaseUploadMessage('Pustaka pembaca Excel gagal dimuat. Muat ulang halaman dan coba kembali.', 'error');
+        return;
+      }
+      if (!currentUser.dashboardSessionToken) {
+        setDatabaseUploadMessage('Sesi dashboard tidak berlaku. Silakan login kembali.', 'error');
+        return;
+      }
+
+      button.disabled = true;
+      setDatabaseUploadMessage('Membaca file Excel...', 'info');
+      try {
+        const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = firstSheetName && workbook.Sheets[firstSheetName];
+        if (!worksheet || !worksheet['!ref']) throw new Error('Sheet pertama pada file Excel tidak berisi data.');
+
+        const range = XLSX.utils.decode_range(worksheet['!ref']);
+        if (range.s.c !== 0) throw new Error('Data harus dimulai dari kolom pertama (kolom A).');
+        const columnCount = range.e.c - range.s.c + 1;
+        const sheetRows = XLSX.utils.sheet_to_json(worksheet, {
+          header: 1,
+          raw: false,
+          defval: '',
+          blankrows: true
+        });
+        const nonEmptyRows = sheetRows
+          .map((row, index) => ({ row, sourceRowNumber: range.s.r + index + 1 }))
+          .filter(item => item.row.some(value => String(value == null ? '' : value).trim() !== ''));
+        const rows = nonEmptyRows.map(item =>
+          Array.from({ length: columnCount }, (_, index) => item.row[index] == null ? '' : item.row[index])
+        );
+        const sourceRowNumbers = nonEmptyRows.map(item => item.sourceRowNumber);
+
+        if (!rows.length) throw new Error('File Excel tidak berisi baris data.');
+        if (rows.length > 10001) throw new Error('Maksimal 10.000 baris data dapat diunggah sekaligus.');
+
+        setDatabaseUploadMessage('Mengirim file untuk diperiksa...', 'info');
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'uploadDatabaseExcel',
+            dashboardSessionToken: currentUser.dashboardSessionToken,
+            rows,
+            sourceRowNumbers
+          })
+        });
+        if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
+
+        const result = await response.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Upload data gagal.');
+
+        const form = document.getElementById('database-upload-form');
+        if (form) form.reset();
+        const summary = `Upload selesai: ${result.added} baris ditambahkan, ${result.rejected} baris ditolak karena duplikat NIK + KODE_BATCH.`;
+        const duplicateRowList = Array.isArray(result.duplicateRows) ? result.duplicateRows : [];
+        const duplicateRows = duplicateRowList.length
+          ? `\nNomor baris duplikat (maksimal 100): ${duplicateRowList.join(', ')}`
+          : '';
+        const moreDuplicates = result.rejected > duplicateRowList.length
+          ? '\nDaftar nomor baris dibatasi hingga 100 baris.'
+          : '';
+        const headerNote = result.headerSkipped ? '\nBaris header dilewati.' : '';
+        setDatabaseUploadMessage(`${summary}${headerNote}${duplicateRows}${moreDuplicates}`, result.rejected ? 'warning' : 'success');
+        if (currentProgram) await refreshDashboardData();
+      } catch (error) {
+        setDatabaseUploadMessage(error && error.message ? error.message : String(error), 'error');
+      } finally {
+        button.disabled = false;
+      }
     }
 
     function toggleReportMenu() {
@@ -2462,6 +2622,23 @@
         description.innerText = 'Form registrasi akun petugas.';
         description.classList.remove('hidden');
         renderUserRegistrationForm();
+        return;
+      }
+
+      if (page === 'upload') {
+        if (role !== 'super_user') {
+          alert('Hanya role super_user yang dapat mengunggah data.');
+          return;
+        }
+        activeReportPage = page;
+        home.classList.add('hidden');
+        home.classList.remove('md:flex');
+        report.classList.remove('hidden');
+        document.getElementById('report-page-title').innerText = 'Upload Data';
+        const description = document.getElementById('report-page-description');
+        description.innerText = '';
+        description.classList.add('hidden');
+        renderUploadDataForm();
         return;
       }
 
