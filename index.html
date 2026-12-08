@@ -384,7 +384,8 @@
                 <th class="py-3 px-4">Kode Danom</th>
                 <th class="py-3 px-4 text-right">Nominal</th>
                 <th class="py-3 px-4 text-center">Status Bayar</th>
-                <th id="table-action-header" class="py-3 px-4 text-center">Dokumentasi</th>
+                <th class="py-3 px-4 text-center">Dokumentasi</th>
+                <th id="edit-data-header" class="py-3 px-4 text-center hidden">Edit Data</th>
               </tr>
             </thead>
             <tbody id="table-body" class="divide-y divide-gray-200">
@@ -422,21 +423,22 @@
     </div>
   </div>
 
-  <div id="modal-edit-kpm" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full overflow-hidden">
+  <div id="modal-edit-data" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-3xl w-full overflow-hidden">
       <div class="px-6 py-4 bg-slate-800 text-white flex justify-between items-center">
-        <h3 class="font-semibold">Edit Data Penerima</h3>
-        <button type="button" onclick="closeKpmEditModal()" class="text-gray-300 hover:text-white" aria-label="Tutup">
+        <h3 class="font-semibold">Edit Data KPM</h3>
+        <button type="button" onclick="closeEditDataModal()" class="text-gray-300 hover:text-white" aria-label="Tutup">
           <i class="fa-solid fa-times"></i>
         </button>
       </div>
-      <form id="edit-kpm-form" class="p-6">
-        <div id="edit-kpm-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[60vh] overflow-y-auto"></div>
-        <p id="edit-kpm-message" class="hidden mt-4 rounded border px-3 py-2 text-sm" role="status" aria-live="polite"></p>
-        <div class="mt-6 flex justify-end gap-2">
-          <button type="button" onclick="closeKpmEditModal()" class="rounded border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50">Batal</button>
-          <button id="edit-kpm-save-button" type="submit" class="rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-60">
-            <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan
+      <form id="edit-data-form" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+        <p class="text-xs text-gray-500">Kolom status pembayaran dan dokumentasi tidak dapat diubah dari formulir ini.</p>
+        <div id="edit-data-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        <div id="edit-data-message" class="hidden rounded border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+        <div class="flex justify-end gap-2 border-t pt-4">
+          <button type="button" onclick="closeEditDataModal()" class="rounded border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50">Batal</button>
+          <button id="edit-data-save-button" type="submit" class="rounded bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60">
+            Simpan Perubahan
           </button>
         </div>
       </form>
@@ -468,9 +470,7 @@
     let officeLookupRequest = 0;
     let failedEntryKpm = null;
     let dataResetKpm = null;
-    let editingKpmRow = null;
-
-    document.getElementById('edit-kpm-form').addEventListener('submit', saveKpmEdit);
+    let editingKpm = null;
 
     // Helper Loading
     function showLoading(text = "Memuat data...") {
@@ -714,40 +714,33 @@
       }
     }
 
-    // Populate dropdown wilayah dari data db_wvi_01
+    // Populate Dropdown Kabupaten, Kecamatan, dan Desa
     function populateWilayahFilters() {
-      const selectedValues = {
-        kabupaten: document.getElementById('filter-kabupaten').value,
-        kecamatan: document.getElementById('filter-kecamatan').value,
-        desa: document.getElementById('filter-desa').value
-      };
-      const filters = [
-        { id: 'filter-kabupaten', key: 'NMKAB_DTKS', placeholder: 'Semua Kabupaten', selected: selectedValues.kabupaten },
-        { id: 'filter-kecamatan', key: 'NMKEC_DTKS', placeholder: 'Semua Kecamatan', selected: selectedValues.kecamatan },
-        { id: 'filter-desa', key: 'NMDESA_DTKS', placeholder: 'Semua Kelurahan/Desa', selected: selectedValues.desa }
-      ];
+      const kabSet = new Set();
+      const kecSet = new Set();
+      const desaSet = new Set();
 
-      filters.forEach(filter => {
-        const select = document.getElementById(filter.id);
-        const values = Array.from(new Set(allData
-          .map(row => String(row[filter.key] || '').trim())
-          .filter(Boolean)))
-          .sort((a, b) => a.localeCompare(b, 'id'));
-        select.replaceChildren();
-
-        const placeholder = document.createElement('option');
-        placeholder.value = '';
-        placeholder.textContent = filter.placeholder;
-        select.appendChild(placeholder);
-
-        values.forEach(value => {
-          const option = document.createElement('option');
-          option.value = value;
-          option.textContent = value;
-          select.appendChild(option);
-        });
-        select.value = values.includes(filter.selected) ? filter.selected : '';
+      allData.forEach(item => {
+        const kabupaten = String(item.NMKAB_DTKS || '').trim();
+        const kecamatan = String(item.NMKEC_DTKS || '').trim();
+        const desa = String(item.NMDESA_DTKS || '').trim();
+        if (kabupaten) kabSet.add(kabupaten);
+        if (kecamatan) kecSet.add(kecamatan);
+        if (desa) desaSet.add(desa);
       });
+
+      const setOptions = (selectId, placeholder, values) => {
+        const select = document.getElementById(selectId);
+        const selectedValue = select.value;
+        select.replaceChildren(new Option(placeholder, ''));
+        Array.from(values).sort((a, b) => a.localeCompare(b, 'id')).forEach(value => {
+          select.appendChild(new Option(value, value));
+        });
+        select.value = values.has(selectedValue) ? selectedValue : '';
+      };
+      setOptions('filter-kabupaten', 'Semua Kabupaten', kabSet);
+      setOptions('filter-kecamatan', 'Semua Kecamatan', kecSet);
+      setOptions('filter-desa', 'Semua Kelurahan/Desa', desaSet);
     }
 
     // Hitung Statistik Dashboard
@@ -819,8 +812,8 @@
       const kec = document.getElementById('filter-kecamatan').value;
       const desa = document.getElementById('filter-desa').value;
       const statusFilter = document.getElementById('filter-status').value;
-      const isSuperUser = String(currentUser && currentUser.role || '').trim().toLowerCase() === 'super_user';
-      document.getElementById('table-action-header').innerText = isSuperUser ? 'Aksi' : 'Dokumentasi';
+      const canEditData = String(currentUser && currentUser.role || '').trim().toLowerCase() === 'super_user';
+      document.getElementById('edit-data-header').classList.toggle('hidden', !canEditData);
 
       filteredData = allData.filter(row => {
         const matchSearch = 
@@ -849,7 +842,7 @@
       if (currentTablePage > totalPages) currentTablePage = totalPages || 1;
 
       if (filteredData.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-gray-500">Tidak ada data yang sesuai filter.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${canEditData ? 9 : 8}" class="py-8 text-center text-gray-500">Tidak ada data yang sesuai filter.</td></tr>`;
         document.getElementById('table-info').innerText = `Menampilkan 0 dari ${allData.length} data`;
         renderTablePagination(totalPages);
         return;
@@ -869,13 +862,9 @@
             : `<span class="bg-amber-100 text-amber-700 px-2.5 py-1 rounded-full text-xs font-semibold">Belum Bayar</span>`;
 
         const hasFoto = (row.KPM_FOTO || row.KTP_FOTO || row.DOK_FOTO);
-        const btnFoto = isSuperUser
-          ? Number.isInteger(Number(row._rowIndex))
-            ? `<button type="button" onclick="openKpmEditModal(${Number(row._rowIndex)})" class="rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"><i class="fa-solid fa-pen-to-square mr-1"></i>Edit Data</button>`
-            : `<span class="text-gray-400 text-xs">Data tidak dapat diedit</span>`
-          : hasFoto
-            ? `<button onclick='lihatDetail(${JSON.stringify(row).replace(/'/g, "&#39;")})' class="text-blue-600 hover:underline text-xs"><i class="fa-solid fa-image mr-1"></i>Lihat</button>`
-            : `<span class="text-gray-400 text-xs">-</span>`;
+        const btnFoto = hasFoto 
+          ? `<button onclick='lihatDetail(${JSON.stringify(row).replace(/'/g, "&#39;")})' class="text-blue-600 hover:underline text-xs"><i class="fa-solid fa-image mr-1"></i>Lihat</button>`
+          : `<span class="text-gray-400 text-xs">-</span>`;
 
         const tr = document.createElement('tr');
         tr.className = "hover:bg-gray-50 transition";
@@ -894,7 +883,10 @@
           <td class="py-3 px-4 text-right font-semibold text-gray-800">${formatRp(row.NOMINAL)}</td>
           <td class="py-3 px-4 text-center">${badgeStatus}</td>
           <td class="py-3 px-4 text-center">${btnFoto}</td>
+          ${canEditData ? '<td class="py-3 px-4 text-center"><button type="button" class="edit-data-row-button rounded bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"><i class="fa-solid fa-pen-to-square mr-1"></i>Edit</button></td>' : ''}
         `;
+        const editButton = tr.querySelector('.edit-data-row-button');
+        if (editButton) editButton.addEventListener('click', () => openEditDataModal(row));
         tbody.appendChild(tr);
       });
 
@@ -1046,144 +1038,111 @@
       document.getElementById('modal-detail').classList.remove('flex');
     }
 
-    function setKpmEditMessage(message, type) {
-      const element = document.getElementById('edit-kpm-message');
-      element.innerText = message || '';
-      element.classList.toggle('hidden', !message);
-      element.classList.toggle('text-red-700', type === 'error');
-      element.classList.toggle('bg-red-50', type === 'error');
-      element.classList.toggle('border-red-200', type === 'error');
-      element.classList.toggle('text-blue-700', type !== 'error');
-      element.classList.toggle('bg-blue-50', type !== 'error');
-      element.classList.toggle('border-blue-200', type !== 'error');
-    }
+    const EDITABLE_KPM_FIELDS = [
+      { key: 'NIK', label: 'NIK', required: true, maxLength: 16 },
+      { key: 'NO_VOUCHER', label: 'No. Voucher', maxLength: 80 },
+      { key: 'NAMA', label: 'Nama KPM', required: true, maxLength: 150 },
+      { key: 'ALAMAT_DTKS', label: 'Alamat DTKS', maxLength: 500, multiline: true },
+      { key: 'RT', label: 'RT', maxLength: 10 },
+      { key: 'RW', label: 'RW', maxLength: 10 },
+      { key: 'NMKAB_DTKS', label: 'Kabupaten', maxLength: 100 },
+      { key: 'NMKEC_DTKS', label: 'Kecamatan', maxLength: 100 },
+      { key: 'NMDESA_DTKS', label: 'Kelurahan/Desa', maxLength: 100 },
+      { key: 'KODE_DANOM', label: 'Kode Danom', maxLength: 50 },
+      { key: 'NOMINAL', label: 'Nominal', required: true, numeric: true }
+    ];
 
-    function openKpmEditModal(rowIndex) {
+    function openEditDataModal(row) {
       if (String(currentUser && currentUser.role || '').trim().toLowerCase() !== 'super_user') {
-        alert('Hanya role super_user yang dapat mengedit data penerima.');
+        alert('Hanya role super_user yang dapat mengedit data KPM.');
+        return;
+      }
+      if (!row || !Number.isInteger(Number(row._rowIndex))) {
+        alert('Nomor baris data tidak valid. Muat ulang data sebelum mengedit.');
         return;
       }
 
-      const row = allData.find(item => Number(item._rowIndex) === rowIndex);
-      if (!row) {
-        alert('Data penerima tidak ditemukan. Muat ulang data lalu coba kembali.');
-        return;
-      }
-      editingKpmRow = row;
-      const fields = [
-        { key: 'NIK', label: 'NIK', required: true, inputMode: 'numeric', maxLength: 16 },
-        { key: 'NAMA', label: 'Nama KPM', required: true },
-        { key: 'ALAMAT_DTKS', label: 'Alamat', multiline: true },
-        { key: 'RT', label: 'RT' },
-        { key: 'RW', label: 'RW' },
-        { key: 'NMKAB_DTKS', label: 'Kabupaten' },
-        { key: 'NMKEC_DTKS', label: 'Kecamatan' },
-        { key: 'NMDESA_DTKS', label: 'Kelurahan/Desa' },
-        { key: 'NO_VOUCHER', label: 'No. Voucher' },
-        { key: 'NOMINAL', label: 'Nominal Bantuan', type: 'number', min: '0', step: '1', required: true }
-      ].filter(field => field.key === 'ALAMAT_DTKS'
-        ? Object.prototype.hasOwnProperty.call(row, 'ALAMAT_DTKS') || Object.prototype.hasOwnProperty.call(row, 'ALAMAT')
-        : Object.prototype.hasOwnProperty.call(row, field.key));
-
-      document.getElementById('edit-kpm-fields').innerHTML = fields.map(field => {
+      editingKpm = row;
+      const fields = document.getElementById('edit-data-fields');
+      fields.innerHTML = EDITABLE_KPM_FIELDS.map(field => {
         const value = field.key === 'ALAMAT_DTKS'
-          ? (row.ALAMAT_DTKS == null ? row.ALAMAT || '' : row.ALAMAT_DTKS)
-          : row[field.key];
-        const inputAttributes = [
-          `name="${field.key}"`,
-          `data-edit-field="${field.key}"`,
-          `type="${field.type || 'text'}"`,
-          field.required ? 'required' : '',
-          field.inputMode ? `inputmode="${field.inputMode}"` : '',
-          field.maxLength ? `maxlength="${field.maxLength}"` : '',
-          field.min != null ? `min="${field.min}"` : '',
-          field.step != null ? `step="${field.step}"` : ''
-        ].filter(Boolean).join(' ');
+          ? row.ALAMAT_DTKS || row.ALAMAT || ''
+          : row[field.key] == null ? '' : row[field.key];
+        const required = field.required ? ' required' : '';
+        const maxLength = field.maxLength ? ` maxlength="${field.maxLength}"` : '';
         const input = field.multiline
-          ? `<textarea ${inputAttributes.replace(' type="text"', '')} rows="3" class="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm">${escapeHtml(value)}</textarea>`
-          : `<input ${inputAttributes} value="${escapeHtml(value)}" class="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm">`;
+          ? `<textarea name="${field.key}" rows="2"${required}${maxLength} class="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm">${escapeHtml(value)}</textarea>`
+          : `<input name="${field.key}" type="${field.numeric ? 'number' : 'text'}" value="${escapeHtml(value)}"${field.numeric ? ' min="0" step="1"' : ''}${required}${maxLength} class="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm">`;
         return `<label class="text-sm font-medium text-gray-700">${field.label}${input}</label>`;
       }).join('');
-
-      setKpmEditMessage('', '');
-      document.getElementById('modal-edit-kpm').classList.remove('hidden');
-      document.getElementById('modal-edit-kpm').classList.add('flex');
+      document.getElementById('edit-data-message').classList.add('hidden');
+      document.getElementById('edit-data-form').reset();
+      document.getElementById('modal-edit-data').classList.remove('hidden');
+      document.getElementById('modal-edit-data').classList.add('flex');
     }
 
-    function closeKpmEditModal() {
-      document.getElementById('modal-edit-kpm').classList.add('hidden');
-      document.getElementById('modal-edit-kpm').classList.remove('flex');
-      document.getElementById('edit-kpm-form').reset();
-      editingKpmRow = null;
-      setKpmEditMessage('', '');
+    function closeEditDataModal() {
+      document.getElementById('modal-edit-data').classList.add('hidden');
+      document.getElementById('modal-edit-data').classList.remove('flex');
+      editingKpm = null;
     }
 
-    async function saveKpmEdit(event) {
+    document.getElementById('edit-data-form').addEventListener('submit', async event => {
       event.preventDefault();
-      if (!editingKpmRow) {
-        setKpmEditMessage('Data penerima tidak ditemukan. Tutup lalu buka kembali formulir edit.', 'error');
-        return;
-      }
-      if (String(currentUser && currentUser.role || '').trim().toLowerCase() !== 'super_user') {
-        setKpmEditMessage('Hanya role super_user yang dapat mengedit data penerima.', 'error');
+      if (!editingKpm || String(currentUser && currentUser.role || '').trim().toLowerCase() !== 'super_user') {
+        alert('Hanya role super_user yang dapat mengedit data KPM.');
         return;
       }
 
+      const form = event.currentTarget;
+      const button = document.getElementById('edit-data-save-button');
+      const message = document.getElementById('edit-data-message');
       const fields = {};
-      document.querySelectorAll('#edit-kpm-fields [data-edit-field]').forEach(input => {
-        fields[input.dataset.editField] = input.value.trim();
+      EDITABLE_KPM_FIELDS.forEach(field => {
+        fields[field.key] = form.elements.namedItem(field.key).value.trim();
       });
       if (!/^\d{16}$/.test(fields.NIK)) {
-        setKpmEditMessage('NIK harus terdiri dari 16 angka.', 'error');
+        message.textContent = 'NIK harus terdiri dari 16 angka.';
+        message.classList.remove('hidden');
         return;
       }
-      if (!fields.NAMA) {
-        setKpmEditMessage('Nama KPM wajib diisi.', 'error');
+      if (!Number.isFinite(Number(fields.NOMINAL)) || Number(fields.NOMINAL) < 0) {
+        message.textContent = 'Nominal harus berupa angka nol atau lebih.';
+        message.classList.remove('hidden');
         return;
       }
-      const nominal = Number(fields.NOMINAL);
-      if (fields.NOMINAL === '' || !Number.isFinite(nominal) || nominal < 0) {
-        setKpmEditMessage('Nominal bantuan harus berupa angka nol atau lebih.', 'error');
-        return;
-      }
-      fields.NOMINAL = nominal;
-
-      const button = document.getElementById('edit-kpm-save-button');
+      fields.NOMINAL = Number(fields.NOMINAL);
       button.disabled = true;
-      setKpmEditMessage('Menyimpan perubahan...', 'info');
+      message.textContent = 'Menyimpan perubahan...';
+      message.classList.remove('hidden');
+
       try {
         const response = await fetch(API_URL, {
           method: 'POST',
           body: JSON.stringify({
-            action: 'updateKpmData',
-            dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
+            action: 'updateDashboardData',
+            dashboardSessionToken: currentUser.dashboardSessionToken,
             program: currentProgram,
-            rowIndex: editingKpmRow._rowIndex,
-            originalNik: String(editingKpmRow.NIK || ''),
-            originalVoucher: String(editingKpmRow.NO_VOUCHER || ''),
-            fields
+            rowIndex: Number(editingKpm._rowIndex),
+            originalNik: String(editingKpm.NIK || '').trim(),
+            originalVoucher: String(editingKpm.NO_VOUCHER || '').trim(),
+            data: fields
           })
         });
         if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
-
         const result = await response.json();
-        if (result.status !== 'success') throw new Error(result.message || 'Data penerima gagal disimpan.');
+        if (result.status !== 'success') throw new Error(result.message || 'Data KPM gagal disimpan.');
 
-        Object.assign(editingKpmRow, fields);
-        if (Object.prototype.hasOwnProperty.call(editingKpmRow, 'ALAMAT')) {
-          editingKpmRow.ALAMAT = fields.ALAMAT_DTKS;
-        }
-        updateStats();
-        populateWilayahFilters();
-        renderTable(true);
-        closeKpmEditModal();
-        alert(result.message || 'Data penerima berhasil disimpan.');
+        closeEditDataModal();
+        await refreshDashboardData();
+        alert(result.message || 'Data KPM berhasil diperbarui.');
       } catch (error) {
-        setKpmEditMessage(error.message || 'Gagal menyimpan data penerima.', 'error');
+        message.textContent = error.message || 'Gagal menyimpan perubahan data KPM.';
+        message.classList.remove('hidden');
       } finally {
         button.disabled = false;
       }
-    }
+    });
 
     // Export CSV
     function exportCSV() {
