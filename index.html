@@ -442,18 +442,18 @@
     </div>
   </div>
 
-  <div id="modal-office-kpm-detail" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+  <div id="modal-report-kpm-detail" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
     <div class="bg-white rounded-lg shadow-xl max-w-5xl w-full overflow-hidden">
       <div class="px-6 py-4 bg-slate-800 text-white flex justify-between items-center">
         <div>
-          <h3 id="office-kpm-detail-title" class="font-semibold">Detail KPM</h3>
-          <p id="office-kpm-detail-subtitle" class="mt-1 text-xs text-slate-300"></p>
+          <h3 id="report-kpm-detail-title" class="font-semibold">Detail KPM</h3>
+          <p id="report-kpm-detail-subtitle" class="mt-1 text-xs text-slate-300"></p>
         </div>
-        <button type="button" onclick="closeOfficeKpmDetail()" class="text-gray-300 hover:text-white" aria-label="Tutup">
+        <button type="button" onclick="closeReportKpmDetail()" class="text-gray-300 hover:text-white" aria-label="Tutup">
           <i class="fa-solid fa-times"></i>
         </button>
       </div>
-      <div id="office-kpm-detail-content" class="p-4 max-h-[75vh] overflow-auto"></div>
+      <div id="report-kpm-detail-content" class="p-4 max-h-[75vh] overflow-auto"></div>
     </div>
   </div>
 
@@ -504,7 +504,7 @@
     let dailyRealizationPage = 1;
     let activeReportPage = 'home';
     let officeLookupRequest = 0;
-    let officeKpmDetailRows = new Map();
+    let reportKpmDetailRows = new Map();
     let failedEntryKpm = null;
     let dataResetKpm = null;
     let editingKpm = null;
@@ -530,6 +530,29 @@
         <span>Rp</span>
         <span>${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(amount) || 0)}</span>
       </span>`;
+
+    function renderReportKpmCount(count, reportKey, category, reportLabel, colorClass) {
+      const displayCount = count.toLocaleString('id-ID');
+      if (!count) return displayCount;
+      return `
+        <button type="button"
+          class="rounded-sm bg-transparent p-0 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${colorClass || ''}"
+          data-report-kpm-detail
+          data-report-key="${escapeHtml(reportKey)}"
+          data-category="${category}"
+          data-report-label="${escapeHtml(reportLabel)}"
+          aria-label="Tampilkan ${displayCount} KPM ${category} - ${escapeHtml(reportLabel)}">
+          ${displayCount}
+        </button>`;
+    }
+
+    function bindReportKpmDetails(table) {
+      table.addEventListener('click', event => {
+        const button = event.target.closest('button[data-report-kpm-detail]');
+        if (!button) return;
+        openReportKpmDetail(button.dataset.reportKey, button.dataset.category, button.dataset.reportLabel);
+      });
+    }
 
     function setDatabaseConnectionStatus(state, detail) {
       const badge = document.getElementById('database-connection-status');
@@ -1699,7 +1722,7 @@
 
     function renderOfficeSummary(groups) {
       const content = document.getElementById('report-page-content');
-      officeKpmDetailRows.clear();
+      reportKpmDetailRows.clear();
       if (groups.length === 0) {
         content.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">Tidak ada nama kantor di sheet kode_danom.</div>';
         return;
@@ -1732,37 +1755,22 @@
         remaining: []
       };
       groups.forEach(group => {
-        officeKpmDetailRows.set(JSON.stringify([group.label, 'allocation']), group.allocationRows);
-        officeKpmDetailRows.set(JSON.stringify([group.label, 'distributed']), group.distributedRows);
-        officeKpmDetailRows.set(JSON.stringify([group.label, 'failed']), group.failedRows);
-        officeKpmDetailRows.set(JSON.stringify([group.label, 'remaining']), group.remainingRows);
+        reportKpmDetailRows.set(JSON.stringify([group.label, 'allocation']), group.allocationRows);
+        reportKpmDetailRows.set(JSON.stringify([group.label, 'distributed']), group.distributedRows);
+        reportKpmDetailRows.set(JSON.stringify([group.label, 'failed']), group.failedRows);
+        reportKpmDetailRows.set(JSON.stringify([group.label, 'remaining']), group.remainingRows);
         group.allocationRows.forEach(row => totalRows.allocation.push(row));
         group.distributedRows.forEach(row => totalRows.distributed.push(row));
         group.failedRows.forEach(row => totalRows.failed.push(row));
         group.remainingRows.forEach(row => totalRows.remaining.push(row));
       });
       Object.keys(totalRows).forEach(category => {
-        officeKpmDetailRows.set(JSON.stringify(['', category]), totalRows[category]);
+        reportKpmDetailRows.set(JSON.stringify(['', category]), totalRows[category]);
       });
 
-      const renderKpmCount = (group, field, category, colorClass, isTotal) => {
-        const count = group[field];
-        const displayCount = count.toLocaleString('id-ID');
-        if (!count) return displayCount;
-        const officeKey = isTotal ? '' : group.label;
-        const officeLabel = isTotal ? 'Grand Total' : group.label;
-        return `
-          <button type="button"
-            class="rounded-sm bg-transparent p-0 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${colorClass}"
-            data-office-kpm-detail
-            data-office-key="${escapeHtml(officeKey)}"
-            data-category="${category}"
-            aria-label="Tampilkan ${displayCount} KPM ${category} - ${escapeHtml(officeLabel)}">
-            ${displayCount}
-          </button>`;
-      };
-
       const renderRow = (group, isTotal) => {
+        const reportKey = isTotal ? '' : group.label;
+        const reportLabel = isTotal ? 'Grand Total' : group.label;
         const percentage = group.allocationKpm
           ? Math.min(100, (group.distributedKpm / group.allocationKpm) * 100)
           : 0;
@@ -1770,13 +1778,13 @@
         return `
           <tr class="${rowClass}">
             <td class="px-3 py-2 font-medium">${escapeHtml(group.label)}</td>
-            <td class="px-3 py-2 text-right">${renderKpmCount(group, 'allocationKpm', 'allocation', '', isTotal)}</td>
+            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.allocationKpm, reportKey, 'allocation', reportLabel)}</td>
             <td class="px-3 py-2 text-right">${renderRpCell(group.allocationRp)}</td>
-            <td class="px-3 py-2 text-right">${renderKpmCount(group, 'distributedKpm', 'distributed', 'text-green-700', isTotal)}</td>
+            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.distributedKpm, reportKey, 'distributed', reportLabel, 'text-green-700')}</td>
             <td class="px-3 py-2 text-right text-green-700">${renderRpCell(group.distributedRp)}</td>
-            <td class="px-3 py-2 text-right">${renderKpmCount(group, 'failedKpm', 'failed', 'text-red-700', isTotal)}</td>
+            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.failedKpm, reportKey, 'failed', reportLabel, 'text-red-700')}</td>
             <td class="px-3 py-2 text-right text-red-700">${renderRpCell(group.failedRp)}</td>
-            <td class="px-3 py-2 text-right">${renderKpmCount(group, 'remainingKpm', 'remaining', 'text-amber-700', isTotal)}</td>
+            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.remainingKpm, reportKey, 'remaining', reportLabel, 'text-amber-700')}</td>
             <td class="px-3 py-2 text-right text-amber-700">${renderRpCell(group.remainingRp)}</td>
             <td class="px-3 py-2">
               <div class="flex items-center gap-2 min-w-32">
@@ -1819,16 +1827,12 @@
           </table>
         </div>`;
 
-      content.querySelector('table').addEventListener('click', event => {
-        const button = event.target.closest('button[data-office-kpm-detail]');
-        if (!button) return;
-        openOfficeKpmDetail(button.dataset.officeKey, button.dataset.category);
-      });
+      bindReportKpmDetails(content.querySelector('table'));
     }
 
-    function openOfficeKpmDetail(officeKey, category) {
-      const rows = officeKpmDetailRows.get(JSON.stringify([officeKey, category]));
-      if (!rows) throw new Error('Data detail KPM kantor tidak ditemukan.');
+    function openReportKpmDetail(reportKey, category, reportLabel) {
+      const rows = reportKpmDetailRows.get(JSON.stringify([reportKey, category]));
+      if (!rows) throw new Error('Data detail KPM laporan tidak ditemukan.');
 
       const categoryLabels = {
         allocation: 'Alokasi',
@@ -1836,10 +1840,9 @@
         failed: 'Gagal Bayar',
         remaining: 'Sisa'
       };
-      const officeLabel = officeKey || 'Grand Total';
-      document.getElementById('office-kpm-detail-title').textContent = `Detail KPM - ${categoryLabels[category]}`;
-      document.getElementById('office-kpm-detail-subtitle').textContent = officeLabel;
-      const content = document.getElementById('office-kpm-detail-content');
+      document.getElementById('report-kpm-detail-title').textContent = `Detail KPM - ${categoryLabels[category]}`;
+      document.getElementById('report-kpm-detail-subtitle').textContent = reportLabel || 'Grand Total';
+      const content = document.getElementById('report-kpm-detail-content');
       content.innerHTML = rows.length
         ? `
           <div class="overflow-x-auto">
@@ -1867,13 +1870,13 @@
           </div>`
         : '<p class="p-4 text-sm text-gray-500">Tidak ada data KPM untuk kategori ini.</p>';
 
-      const modal = document.getElementById('modal-office-kpm-detail');
+      const modal = document.getElementById('modal-report-kpm-detail');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
 
-    function closeOfficeKpmDetail() {
-      const modal = document.getElementById('modal-office-kpm-detail');
+    function closeReportKpmDetail() {
+      const modal = document.getElementById('modal-report-kpm-detail');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
@@ -1983,6 +1986,7 @@
     }
 
     function renderRegionReportTable(rows) {
+      reportKpmDetailRows.clear();
       const groupsByRegion = new Map();
       rows.forEach(row => {
         const group = {
@@ -1994,14 +1998,19 @@
         if (!groupsByRegion.has(key)) {
           groupsByRegion.set(key, {
             ...group,
+            regionKey: key,
             allocationKpm: 0,
             allocationRp: 0,
+            allocationRows: [],
             distributedKpm: 0,
             distributedRp: 0,
+            distributedRows: [],
             failedKpm: 0,
             failedRp: 0,
+            failedRows: [],
             remainingKpm: 0,
-            remainingRp: 0
+            remainingRp: 0,
+            remainingRows: []
           });
         }
 
@@ -2010,15 +2019,19 @@
         const paymentStatus = normalizePaymentStatus(row);
         totals.allocationKpm++;
         totals.allocationRp += amount;
+        totals.allocationRows.push(row);
         if (paymentStatus === 'TERBAYAR') {
           totals.distributedKpm++;
           totals.distributedRp += amount;
+          totals.distributedRows.push(row);
         } else if (paymentStatus === 'GAGAL BAYAR') {
           totals.failedKpm++;
           totals.failedRp += amount;
+          totals.failedRows.push(row);
         } else {
           totals.remainingKpm++;
           totals.remainingRp += amount;
+          totals.remainingRows.push(row);
         }
       });
 
@@ -2042,7 +2055,31 @@
         return sum;
       }, Object.fromEntries(totalFields.map(field => [field, 0])));
 
+      const totalRows = {
+        allocation: [],
+        distributed: [],
+        failed: [],
+        remaining: []
+      };
+      groups.forEach(group => {
+        reportKpmDetailRows.set(JSON.stringify([group.regionKey, 'allocation']), group.allocationRows);
+        reportKpmDetailRows.set(JSON.stringify([group.regionKey, 'distributed']), group.distributedRows);
+        reportKpmDetailRows.set(JSON.stringify([group.regionKey, 'failed']), group.failedRows);
+        reportKpmDetailRows.set(JSON.stringify([group.regionKey, 'remaining']), group.remainingRows);
+        group.allocationRows.forEach(row => totalRows.allocation.push(row));
+        group.distributedRows.forEach(row => totalRows.distributed.push(row));
+        group.failedRows.forEach(row => totalRows.failed.push(row));
+        group.remainingRows.forEach(row => totalRows.remaining.push(row));
+      });
+      Object.keys(totalRows).forEach(category => {
+        reportKpmDetailRows.set(JSON.stringify(['', category]), totalRows[category]);
+      });
+
       const renderRow = (group, isTotal) => {
+        const reportKey = isTotal ? '' : group.regionKey;
+        const reportLabel = isTotal
+          ? 'Grand Total'
+          : `${group.kab} / ${group.kec} / ${group.desa}`;
         const percentage = group.allocationKpm
           ? Math.min(100, (group.distributedKpm / group.allocationKpm) * 100)
           : 0;
@@ -2056,13 +2093,13 @@
         return `
           <tr class="${rowClass}">
             ${regionCells}
-            <td class="px-3 py-2 text-right">${group.allocationKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.allocationKpm, reportKey, 'allocation', reportLabel)}</td>
             <td class="px-3 py-2 text-right">${renderRpCell(group.allocationRp)}</td>
-            <td class="px-3 py-2 text-right text-green-700">${group.distributedKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.distributedKpm, reportKey, 'distributed', reportLabel, 'text-green-700')}</td>
             <td class="px-3 py-2 text-right text-green-700">${renderRpCell(group.distributedRp)}</td>
-            <td class="px-3 py-2 text-right text-red-700">${group.failedKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.failedKpm, reportKey, 'failed', reportLabel, 'text-red-700')}</td>
             <td class="px-3 py-2 text-right text-red-700">${renderRpCell(group.failedRp)}</td>
-            <td class="px-3 py-2 text-right text-amber-700">${group.remainingKpm.toLocaleString('id-ID')}</td>
+            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.remainingKpm, reportKey, 'remaining', reportLabel, 'text-amber-700')}</td>
             <td class="px-3 py-2 text-right text-amber-700">${renderRpCell(group.remainingRp)}</td>
             <td class="px-3 py-2">
               <div class="flex items-center gap-2 min-w-32">
@@ -2106,6 +2143,7 @@
             </tbody>
           </table>
         </div>`;
+      bindReportKpmDetails(content.querySelector('table'));
     }
 
     function getPaymentDateKey(value) {
