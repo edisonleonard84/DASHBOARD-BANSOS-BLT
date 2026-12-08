@@ -442,6 +442,21 @@
     </div>
   </div>
 
+  <div id="modal-office-kpm-detail" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-lg shadow-xl max-w-5xl w-full overflow-hidden">
+      <div class="px-6 py-4 bg-slate-800 text-white flex justify-between items-center">
+        <div>
+          <h3 id="office-kpm-detail-title" class="font-semibold">Detail KPM</h3>
+          <p id="office-kpm-detail-subtitle" class="mt-1 text-xs text-slate-300"></p>
+        </div>
+        <button type="button" onclick="closeOfficeKpmDetail()" class="text-gray-300 hover:text-white" aria-label="Tutup">
+          <i class="fa-solid fa-times"></i>
+        </button>
+      </div>
+      <div id="office-kpm-detail-content" class="p-4 max-h-[75vh] overflow-auto"></div>
+    </div>
+  </div>
+
   <div id="modal-edit-data" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
     <div class="bg-white rounded-lg shadow-xl max-w-3xl w-full overflow-hidden">
       <div class="px-6 py-4 bg-slate-800 text-white flex justify-between items-center">
@@ -471,11 +486,12 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="./config.js"></script>
   <script>
     // =========================================================================
     // KONFIGURASI URL GOOGLE APPS SCRIPT ANDA
     // =========================================================================
-    const API_URL = "https://script.google.com/macros/s/AKfycbwH-xVg5N_OlaE7mXnZamLhKIHI8cV343BAYL6qKdpnAwmAjFih6HpsemWxK7-6NXwCTQ/exec";
+    const API_URL = window.APP_CONFIG.API_URL;
     const REPORT_ROLES = new Set(['super_user', 'admin_wvi', 'admin.wvi', 'admin.pos']);
     const FAILED_ENTRY_ROLES = new Set(['super_user', 'admin.pos']);
 
@@ -488,6 +504,7 @@
     let dailyRealizationPage = 1;
     let activeReportPage = 'home';
     let officeLookupRequest = 0;
+    let officeKpmDetailRows = new Map();
     let failedEntryKpm = null;
     let dataResetKpm = null;
     let editingKpm = null;
@@ -507,6 +524,12 @@
     const formatRp = (num) => {
       return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num || 0);
     };
+
+    const renderRpCell = amount => `
+      <span class="flex w-full items-center justify-between gap-2">
+        <span>Rp</span>
+        <span>${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(amount) || 0)}</span>
+      </span>`;
 
     function setDatabaseConnectionStatus(state, detail) {
       const badge = document.getElementById('database-connection-status');
@@ -1603,12 +1626,16 @@
               label,
               allocationKpm: 0,
               allocationRp: 0,
+              allocationRows: [],
               distributedKpm: 0,
               distributedRp: 0,
+              distributedRows: [],
               failedKpm: 0,
               failedRp: 0,
+              failedRows: [],
               remainingKpm: 0,
-              remainingRp: 0
+              remainingRp: 0,
+              remainingRows: []
             });
           }
           return officeGroups.get(label);
@@ -1641,15 +1668,19 @@
           const paymentStatus = normalizePaymentStatus(row);
           group.allocationKpm++;
           group.allocationRp += amount;
+          group.allocationRows.push(row);
           if (paymentStatus === 'TERBAYAR') {
             group.distributedKpm++;
             group.distributedRp += amount;
+            group.distributedRows.push(row);
           } else if (paymentStatus === 'GAGAL BAYAR') {
             group.failedKpm++;
             group.failedRp += amount;
+            group.failedRows.push(row);
           } else {
             group.remainingKpm++;
             group.remainingRp += amount;
+            group.remainingRows.push(row);
           }
         });
 
@@ -1668,6 +1699,7 @@
 
     function renderOfficeSummary(groups) {
       const content = document.getElementById('report-page-content');
+      officeKpmDetailRows.clear();
       if (groups.length === 0) {
         content.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">Tidak ada nama kantor di sheet kode_danom.</div>';
         return;
@@ -1675,7 +1707,10 @@
 
       groups.sort((a, b) => a.label.localeCompare(b.label, 'id'));
       const totals = groups.reduce((sum, group) => {
-        Object.keys(sum).forEach(key => {
+        [
+          'allocationKpm', 'allocationRp', 'distributedKpm', 'distributedRp',
+          'failedKpm', 'failedRp', 'remainingKpm', 'remainingRp'
+        ].forEach(key => {
           sum[key] += group[key];
         });
         return sum;
@@ -1690,6 +1725,43 @@
         remainingRp: 0
       });
 
+      const totalRows = {
+        allocation: [],
+        distributed: [],
+        failed: [],
+        remaining: []
+      };
+      groups.forEach(group => {
+        officeKpmDetailRows.set(JSON.stringify([group.label, 'allocation']), group.allocationRows);
+        officeKpmDetailRows.set(JSON.stringify([group.label, 'distributed']), group.distributedRows);
+        officeKpmDetailRows.set(JSON.stringify([group.label, 'failed']), group.failedRows);
+        officeKpmDetailRows.set(JSON.stringify([group.label, 'remaining']), group.remainingRows);
+        group.allocationRows.forEach(row => totalRows.allocation.push(row));
+        group.distributedRows.forEach(row => totalRows.distributed.push(row));
+        group.failedRows.forEach(row => totalRows.failed.push(row));
+        group.remainingRows.forEach(row => totalRows.remaining.push(row));
+      });
+      Object.keys(totalRows).forEach(category => {
+        officeKpmDetailRows.set(JSON.stringify(['', category]), totalRows[category]);
+      });
+
+      const renderKpmCount = (group, field, category, colorClass, isTotal) => {
+        const count = group[field];
+        const displayCount = count.toLocaleString('id-ID');
+        if (!count) return displayCount;
+        const officeKey = isTotal ? '' : group.label;
+        const officeLabel = isTotal ? 'Grand Total' : group.label;
+        return `
+          <button type="button"
+            class="rounded-sm bg-transparent p-0 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${colorClass}"
+            data-office-kpm-detail
+            data-office-key="${escapeHtml(officeKey)}"
+            data-category="${category}"
+            aria-label="Tampilkan ${displayCount} KPM ${category} - ${escapeHtml(officeLabel)}">
+            ${displayCount}
+          </button>`;
+      };
+
       const renderRow = (group, isTotal) => {
         const percentage = group.allocationKpm
           ? Math.min(100, (group.distributedKpm / group.allocationKpm) * 100)
@@ -1698,14 +1770,14 @@
         return `
           <tr class="${rowClass}">
             <td class="px-3 py-2 font-medium">${escapeHtml(group.label)}</td>
-            <td class="px-3 py-2 text-right">${group.allocationKpm.toLocaleString('id-ID')}</td>
-            <td class="px-3 py-2 text-right">${formatRp(group.allocationRp)}</td>
-            <td class="px-3 py-2 text-right text-green-700">${group.distributedKpm.toLocaleString('id-ID')}</td>
-            <td class="px-3 py-2 text-right text-green-700">${formatRp(group.distributedRp)}</td>
-            <td class="px-3 py-2 text-right text-red-700">${group.failedKpm.toLocaleString('id-ID')}</td>
-            <td class="px-3 py-2 text-right text-red-700">${formatRp(group.failedRp)}</td>
-            <td class="px-3 py-2 text-right text-amber-700">${group.remainingKpm.toLocaleString('id-ID')}</td>
-            <td class="px-3 py-2 text-right text-amber-700">${formatRp(group.remainingRp)}</td>
+            <td class="px-3 py-2 text-right">${renderKpmCount(group, 'allocationKpm', 'allocation', '', isTotal)}</td>
+            <td class="px-3 py-2 text-right">${renderRpCell(group.allocationRp)}</td>
+            <td class="px-3 py-2 text-right">${renderKpmCount(group, 'distributedKpm', 'distributed', 'text-green-700', isTotal)}</td>
+            <td class="px-3 py-2 text-right text-green-700">${renderRpCell(group.distributedRp)}</td>
+            <td class="px-3 py-2 text-right">${renderKpmCount(group, 'failedKpm', 'failed', 'text-red-700', isTotal)}</td>
+            <td class="px-3 py-2 text-right text-red-700">${renderRpCell(group.failedRp)}</td>
+            <td class="px-3 py-2 text-right">${renderKpmCount(group, 'remainingKpm', 'remaining', 'text-amber-700', isTotal)}</td>
+            <td class="px-3 py-2 text-right text-amber-700">${renderRpCell(group.remainingRp)}</td>
             <td class="px-3 py-2">
               <div class="flex items-center gap-2 min-w-32">
                 <span class="w-14 text-right">${percentage.toFixed(2)}%</span>
@@ -1746,6 +1818,64 @@
             </tbody>
           </table>
         </div>`;
+
+      content.querySelector('table').addEventListener('click', event => {
+        const button = event.target.closest('button[data-office-kpm-detail]');
+        if (!button) return;
+        openOfficeKpmDetail(button.dataset.officeKey, button.dataset.category);
+      });
+    }
+
+    function openOfficeKpmDetail(officeKey, category) {
+      const rows = officeKpmDetailRows.get(JSON.stringify([officeKey, category]));
+      if (!rows) throw new Error('Data detail KPM kantor tidak ditemukan.');
+
+      const categoryLabels = {
+        allocation: 'Alokasi',
+        distributed: 'Total Disalurkan',
+        failed: 'Gagal Bayar',
+        remaining: 'Sisa'
+      };
+      const officeLabel = officeKey || 'Grand Total';
+      document.getElementById('office-kpm-detail-title').textContent = `Detail KPM - ${categoryLabels[category]}`;
+      document.getElementById('office-kpm-detail-subtitle').textContent = officeLabel;
+      const content = document.getElementById('office-kpm-detail-content');
+      content.innerHTML = rows.length
+        ? `
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left whitespace-nowrap">
+              <thead class="bg-gray-100 text-gray-700">
+                <tr>
+                  <th class="px-3 py-2">NIK</th>
+                  <th class="px-3 py-2">Nama KPM</th>
+                  <th class="px-3 py-2">No. Voucher</th>
+                  <th class="px-3 py-2 text-right">Nominal</th>
+                  <th class="px-3 py-2">Status Bayar</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(row => `
+                  <tr class="border-t border-gray-200">
+                    <td class="px-3 py-2">${escapeHtml(row.NIK || '-')}</td>
+                    <td class="px-3 py-2">${escapeHtml(row.NAMA || '-')}</td>
+                    <td class="px-3 py-2">${escapeHtml(row.NO_VOUCHER || '-')}</td>
+                    <td class="px-3 py-2 text-right">${formatRp(row.NOMINAL)}</td>
+                    <td class="px-3 py-2">${escapeHtml(row.STATUS_BAYAR || 'BELUM BAYAR')}</td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`
+        : '<p class="p-4 text-sm text-gray-500">Tidak ada data KPM untuk kategori ini.</p>';
+
+      const modal = document.getElementById('modal-office-kpm-detail');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeOfficeKpmDetail() {
+      const modal = document.getElementById('modal-office-kpm-detail');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     function renderRegionReport() {
@@ -1927,13 +2057,13 @@
           <tr class="${rowClass}">
             ${regionCells}
             <td class="px-3 py-2 text-right">${group.allocationKpm.toLocaleString('id-ID')}</td>
-            <td class="px-3 py-2 text-right">${formatRp(group.allocationRp)}</td>
+            <td class="px-3 py-2 text-right">${renderRpCell(group.allocationRp)}</td>
             <td class="px-3 py-2 text-right text-green-700">${group.distributedKpm.toLocaleString('id-ID')}</td>
-            <td class="px-3 py-2 text-right text-green-700">${formatRp(group.distributedRp)}</td>
+            <td class="px-3 py-2 text-right text-green-700">${renderRpCell(group.distributedRp)}</td>
             <td class="px-3 py-2 text-right text-red-700">${group.failedKpm.toLocaleString('id-ID')}</td>
-            <td class="px-3 py-2 text-right text-red-700">${formatRp(group.failedRp)}</td>
+            <td class="px-3 py-2 text-right text-red-700">${renderRpCell(group.failedRp)}</td>
             <td class="px-3 py-2 text-right text-amber-700">${group.remainingKpm.toLocaleString('id-ID')}</td>
-            <td class="px-3 py-2 text-right text-amber-700">${formatRp(group.remainingRp)}</td>
+            <td class="px-3 py-2 text-right text-amber-700">${renderRpCell(group.remainingRp)}</td>
             <td class="px-3 py-2">
               <div class="flex items-center gap-2 min-w-32">
                 <span class="w-14 text-right">${percentage.toFixed(2)}%</span>
