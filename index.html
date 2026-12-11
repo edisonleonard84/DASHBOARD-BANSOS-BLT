@@ -145,8 +145,8 @@
       }
       #view-dashboard header .dashboard-header-refresh,
       #view-dashboard header .dashboard-header-change-program {
-        padding: 4px 6px;
-        font-size: 9px;
+        padding: 8px 10px;
+        font-size: 10px;
         white-space: nowrap;
       }
       #view-dashboard header .dashboard-header-refresh {
@@ -252,17 +252,18 @@
             </button>
           </div>
           <div class="dashboard-header-data-row flex flex-wrap items-center justify-end gap-2">
-            <div class="dashboard-header-status-group flex flex-col items-end gap-0.5">
+            <div class="dashboard-header-status-group flex flex-col items-start gap-0.5">
               <span id="database-connection-status" class="inline-flex items-center gap-2 rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-300" role="status" aria-live="polite">
                 <span id="database-connection-dot" class="h-2 w-2 rounded-full bg-slate-400"></span>
                 <span id="database-connection-label">Belum dicek</span>
               </span>
               <span id="database-connection-checked-at" class="text-[10px] text-slate-400">Belum ada pemeriksaan</span>
             </div>
-            <button id="dashboard-refresh-button" type="button" onclick="refreshDashboardData()" class="dashboard-header-refresh bg-blue-700 hover:bg-blue-600 disabled:opacity-60 px-3 py-1.5 rounded text-xs transition" title="Muat ulang data tanpa login ulang">
-              <i id="dashboard-refresh-icon" class="fa-solid fa-rotate mr-1"></i> Refresh
+            <button id="dashboard-refresh-button" type="button" onclick="refreshDashboardData()" class="dashboard-header-refresh inline-flex h-10 items-center justify-center gap-1.5 bg-blue-700 hover:bg-blue-600 disabled:opacity-60 px-4 py-1.5 rounded text-sm font-bold transition" title="Muat ulang data tanpa login ulang">
+              <i id="dashboard-refresh-icon" class="fa-solid fa-rotate"></i> Refresh
             </button>
-            <button onclick="kembaliPilihProgram()" class="dashboard-header-change-program bg-slate-700 hover:bg-slate-600 px-3 py-1.5 rounded text-xs transition">
+            <button onclick="kembaliPilihProgram()" class="dashboard-header-change-program inline-flex h-10 items-center justify-center gap-1.5 bg-slate-700 hover:bg-slate-600 px-4 py-1.5 rounded text-sm font-bold transition">
+              <i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>
               Ganti Program
             </button>
           </div>
@@ -1159,6 +1160,7 @@
           <div class="col-span-2"><span class="text-gray-500 block text-xs">Alamat DTKS</span><strong>${row.ALAMAT_DTKS || '-'} (RT ${row.RT || '-'} / RW ${row.RW || '-'}), ${row.NMDESA_DTKS || '-'}, Kec. ${row.NMKEC_DTKS || '-'}, ${row.NMKAB_DTKS || '-'}</strong></div>
           <div><span class="text-gray-500 block text-xs">Kode Danom / KPRK</span><strong>${row.KODE_DANOM || '-'} / ${row.KODE_KPRK || '-'}</strong></div>
           <div><span class="text-gray-500 block text-xs">Status & Lokasi Bayar</span><strong>${escapeHtml(row.STATUS_BAYAR || 'BELUM BAYAR')} (${renderPaymentLocation(row.LOKASI_BAYAR)})</strong></div>
+          <div class="col-span-2"><span class="text-gray-500 block text-xs">Petugas Bayar</span><strong>${escapeHtml(row.PETUGAS_BAYAR || '-')}</strong></div>
         </div>
         <div>
           <h4 class="font-semibold text-sm mb-2">Dokumentasi Foto</h4>
