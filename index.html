@@ -217,7 +217,7 @@
           <select id="select-batch" disabled class="w-full border border-blue-400 rounded px-3 py-2.5 text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500">
             <option value="">Pilih program terlebih dahulu</option>
           </select>
-          <div id="batch-load-status" class="mt-1 text-sm hidden" aria-live="polite"></div>
+          <p id="batch-selection-error" class="mt-2 text-sm text-red-600 hidden"></p>
         </div>
 
         <div class="pt-2 flex justify-end">
@@ -508,7 +508,6 @@
     let currentBatch = "";
     let allData = [];
     let filteredData = [];
-    let batchOptionsRequest = 0;
     const TABLE_PAGE_SIZE = 20;
     let currentTablePage = 1;
     let dailyRealizationPage = 1;
@@ -518,6 +517,7 @@
     let failedEntryKpm = null;
     let dataResetKpm = null;
     let editingKpm = null;
+    let batchOptionsRequest = 0;
 
     // Helper Loading
     function showLoading(text = "Memuat data...") {
@@ -620,65 +620,58 @@
     function updateProgramHeader() {
       const program = allData.length > 0 ? allData[0].NAMA_PROGRAM : currentProgram;
       const perusahaan = allData.length > 0 ? allData[0].NAMA_PERUSAHAAN : '';
-      document.getElementById('dash-program-title').innerText =
-        `${String(program || currentProgram).trim()} - Batch ${currentBatch}`;
+      document.getElementById('dash-program-title').innerText = `${String(program || currentProgram).trim()} - ${currentBatch}`;
       document.getElementById('dash-perusahaan-title').innerText = String(perusahaan || '-').trim();
       document.getElementById('dash-user-info').innerText = `${currentUser.nama_petugas || currentUser.username} (${currentUser.role})`;
     }
 
-    async function loadBatchOptions() {
-      const program = document.getElementById('select-program').value;
+    async function loadProgramBatches() {
+      const programSelect = document.getElementById('select-program');
       const batchSelect = document.getElementById('select-batch');
-      const status = document.getElementById('batch-load-status');
+      const errorBox = document.getElementById('batch-selection-error');
       const continueButton = document.getElementById('btn-masuk-dashboard');
+      const program = programSelect.value;
       const requestId = ++batchOptionsRequest;
 
+      batchSelect.replaceChildren(new Option(program ? 'Memuat batch...' : 'Pilih program terlebih dahulu', ''));
       batchSelect.disabled = true;
-      batchSelect.innerHTML = `<option value="">${program ? 'Memuat daftar batch...' : 'Pilih program terlebih dahulu'}</option>`;
       continueButton.disabled = true;
-      status.classList.add('hidden');
-      status.innerText = '';
+      errorBox.textContent = '';
+      errorBox.classList.add('hidden');
       if (!program) return;
 
       try {
         const response = await fetch(API_URL, {
           method: 'POST',
           body: JSON.stringify({
-            action: 'getBatches',
+            action: 'getProgramBatches',
             program,
             dashboardSessionToken: currentUser && currentUser.dashboardSessionToken
           })
         });
         if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
-
         const result = await response.json();
-        if (result.status !== 'success' || !Array.isArray(result.data)) {
-          throw new Error(result.message || 'Daftar batch dari database tidak valid.');
+        if (result.status !== 'success' || !Array.isArray(result.batches)) {
+          throw new Error(result.message || 'Daftar batch tidak valid.');
         }
-        if (requestId !== batchOptionsRequest) return;
+        if (requestId !== batchOptionsRequest || programSelect.value !== program) return;
 
-        batchSelect.innerHTML = '<option value="">Silahkan Pilih Batch</option>';
-        result.data.forEach(batch => {
-          const option = document.createElement('option');
-          option.value = batch;
-          option.textContent = batch;
-          batchSelect.appendChild(option);
-        });
-        batchSelect.disabled = result.data.length === 0;
-        if (result.data.length === 0) {
-          status.innerText = 'Tidak ada batch untuk program ini.';
-          status.className = 'mt-1 text-sm text-gray-600';
+        batchSelect.replaceChildren(new Option('Silahkan Pilih Batch', ''));
+        result.batches.forEach(batch => batchSelect.add(new Option(batch, batch)));
+        batchSelect.disabled = result.batches.length === 0;
+        if (result.batches.length === 0) {
+          errorBox.textContent = 'Tidak ada KODE_BATCH untuk program ini.';
+          errorBox.classList.remove('hidden');
         }
       } catch (error) {
-        if (requestId !== batchOptionsRequest) return;
-        const message = error && error.message ? error.message : String(error);
-        batchSelect.innerHTML = '<option value="">Gagal memuat daftar batch</option>';
-        status.innerText = message;
-        status.className = 'mt-1 text-sm text-red-600';
+        if (requestId !== batchOptionsRequest || programSelect.value !== program) return;
+        batchSelect.replaceChildren(new Option('Batch gagal dimuat', ''));
+        errorBox.textContent = error.message || 'Gagal memuat daftar batch.';
+        errorBox.classList.remove('hidden');
       }
     }
 
-    document.getElementById('select-program').addEventListener('change', loadBatchOptions);
+    document.getElementById('select-program').addEventListener('change', loadProgramBatches);
     document.getElementById('select-batch').addEventListener('change', event => {
       document.getElementById('btn-masuk-dashboard').disabled = !event.target.value;
     });
@@ -714,10 +707,10 @@
             opt.textContent = prog;
             select.appendChild(opt);
           });
-          document.getElementById('select-batch').innerHTML =
-            '<option value="">Pilih program terlebih dahulu</option>';
+          document.getElementById('select-batch').replaceChildren(new Option('Pilih program terlebih dahulu', ''));
           document.getElementById('select-batch').disabled = true;
           document.getElementById('btn-masuk-dashboard').disabled = true;
+          document.getElementById('batch-selection-error').classList.add('hidden');
 
           // Pindah ke halaman pilih program
           document.getElementById('view-login').classList.add('hidden');
@@ -776,7 +769,7 @@
 
     async function refreshDashboardData() {
       if (!currentUser || !currentProgram || !currentBatch) {
-        alert('Pilih program dan batch, lalu masuk ke dashboard terlebih dahulu.');
+        alert('Pilih program dan batch lalu masuk ke dashboard terlebih dahulu.');
         return;
       }
 
@@ -854,7 +847,7 @@
 
         setDatabaseConnectionStatus('connected');
       } catch (error) {
-        if (requestedProgram !== currentProgram) return;
+        if (requestedProgram !== currentProgram || requestedBatch !== currentBatch) return;
         const message = error && error.message ? error.message : String(error);
         setDatabaseConnectionStatus('error', message);
         alert(`Gagal memperbarui data: ${message}`);
@@ -2961,12 +2954,7 @@
       currentUser = null;
       currentProgram = "";
       currentBatch = "";
-      batchOptionsRequest++;
       allData = [];
-      document.getElementById('select-batch').innerHTML =
-        '<option value="">Pilih program terlebih dahulu</option>';
-      document.getElementById('select-batch').disabled = true;
-      document.getElementById('btn-masuk-dashboard').disabled = true;
       failedEntryKpm = null;
       dataResetKpm = null;
       document.getElementById('form-login').reset();
