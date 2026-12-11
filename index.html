@@ -212,8 +212,16 @@
           </select>
         </div>
 
+        <div>
+          <label class="block text-sm font-bold text-gray-800 mb-2">BATCH :</label>
+          <select id="select-batch" disabled class="w-full border border-blue-400 rounded px-3 py-2.5 text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500">
+            <option value="">Pilih program terlebih dahulu</option>
+          </select>
+          <div id="batch-load-status" class="mt-1 text-sm hidden" aria-live="polite"></div>
+        </div>
+
         <div class="pt-2 flex justify-end">
-          <button onclick="masukDashboard()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded font-medium shadow transition">
+          <button id="btn-masuk-dashboard" onclick="masukDashboard()" disabled class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded font-medium shadow transition disabled:cursor-not-allowed disabled:opacity-50">
             Lanjutkan <i class="fa-solid fa-arrow-right ml-1"></i>
           </button>
         </div>
@@ -497,8 +505,10 @@
 
     let currentUser = null;
     let currentProgram = "";
+    let currentBatch = "";
     let allData = [];
     let filteredData = [];
+    let batchOptionsRequest = 0;
     const TABLE_PAGE_SIZE = 20;
     let currentTablePage = 1;
     let dailyRealizationPage = 1;
@@ -588,12 +598,13 @@
       checkedAt.innerText = status.checked;
     }
 
-    async function fetchProgramData(program) {
+    async function fetchProgramData(program, batch) {
       const response = await fetch(API_URL, {
         method: 'POST',
         body: JSON.stringify({
           action: 'getData',
           program,
+          batch,
           dashboardSessionToken: currentUser && currentUser.dashboardSessionToken
         })
       });
@@ -609,10 +620,68 @@
     function updateProgramHeader() {
       const program = allData.length > 0 ? allData[0].NAMA_PROGRAM : currentProgram;
       const perusahaan = allData.length > 0 ? allData[0].NAMA_PERUSAHAAN : '';
-      document.getElementById('dash-program-title').innerText = String(program || currentProgram).trim();
+      document.getElementById('dash-program-title').innerText =
+        `${String(program || currentProgram).trim()} - Batch ${currentBatch}`;
       document.getElementById('dash-perusahaan-title').innerText = String(perusahaan || '-').trim();
       document.getElementById('dash-user-info').innerText = `${currentUser.nama_petugas || currentUser.username} (${currentUser.role})`;
     }
+
+    async function loadBatchOptions() {
+      const program = document.getElementById('select-program').value;
+      const batchSelect = document.getElementById('select-batch');
+      const status = document.getElementById('batch-load-status');
+      const continueButton = document.getElementById('btn-masuk-dashboard');
+      const requestId = ++batchOptionsRequest;
+
+      batchSelect.disabled = true;
+      batchSelect.innerHTML = `<option value="">${program ? 'Memuat daftar batch...' : 'Pilih program terlebih dahulu'}</option>`;
+      continueButton.disabled = true;
+      status.classList.add('hidden');
+      status.innerText = '';
+      if (!program) return;
+
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'getBatches',
+            program,
+            dashboardSessionToken: currentUser && currentUser.dashboardSessionToken
+          })
+        });
+        if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
+
+        const result = await response.json();
+        if (result.status !== 'success' || !Array.isArray(result.data)) {
+          throw new Error(result.message || 'Daftar batch dari database tidak valid.');
+        }
+        if (requestId !== batchOptionsRequest) return;
+
+        batchSelect.innerHTML = '<option value="">Silahkan Pilih Batch</option>';
+        result.data.forEach(batch => {
+          const option = document.createElement('option');
+          option.value = batch;
+          option.textContent = batch;
+          batchSelect.appendChild(option);
+        });
+        batchSelect.disabled = result.data.length === 0;
+        if (result.data.length === 0) {
+          status.innerText = 'Tidak ada batch untuk program ini.';
+          status.className = 'mt-1 text-sm text-gray-600';
+        }
+      } catch (error) {
+        if (requestId !== batchOptionsRequest) return;
+        const message = error && error.message ? error.message : String(error);
+        batchSelect.innerHTML = '<option value="">Gagal memuat daftar batch</option>';
+        status.innerText = message;
+        status.className = 'mt-1 text-sm text-red-600';
+      }
+    }
+
+    document.getElementById('select-program').addEventListener('change', loadBatchOptions);
+    document.getElementById('select-batch').addEventListener('change', event => {
+      document.getElementById('btn-masuk-dashboard').disabled = !event.target.value;
+    });
 
     // 1. PROSES LOGIN
     document.getElementById('form-login').addEventListener('submit', async (e) => {
@@ -645,6 +714,10 @@
             opt.textContent = prog;
             select.appendChild(opt);
           });
+          document.getElementById('select-batch').innerHTML =
+            '<option value="">Pilih program terlebih dahulu</option>';
+          document.getElementById('select-batch').disabled = true;
+          document.getElementById('btn-masuk-dashboard').disabled = true;
 
           // Pindah ke halaman pilih program
           document.getElementById('view-login').classList.add('hidden');
@@ -663,16 +736,22 @@
     // 2. MASUK KE DASHBOARD SETELAH PILIH PROGRAM
     async function masukDashboard() {
       const prog = document.getElementById('select-program').value;
+      const batch = document.getElementById('select-batch').value;
       if (!prog) {
         alert("Silahkan pilih program terlebih dahulu!");
         return;
       }
+      if (!batch) {
+        alert("Silahkan pilih batch terlebih dahulu!");
+        return;
+      }
       currentProgram = prog;
+      currentBatch = batch;
       showLoading("Mengambil data KPM...");
       setDatabaseConnectionStatus('checking');
 
       try {
-        allData = await fetchProgramData(currentProgram);
+        allData = await fetchProgramData(currentProgram, currentBatch);
         updateProgramHeader();
         populateWilayahFilters();
         updateStats();
@@ -696,12 +775,13 @@
     }
 
     async function refreshDashboardData() {
-      if (!currentUser || !currentProgram) {
-        alert('Pilih program dan masuk ke dashboard terlebih dahulu.');
+      if (!currentUser || !currentProgram || !currentBatch) {
+        alert('Pilih program dan batch, lalu masuk ke dashboard terlebih dahulu.');
         return;
       }
 
       const requestedProgram = currentProgram;
+      const requestedBatch = currentBatch;
       const button = document.getElementById('dashboard-refresh-button');
       const icon = document.getElementById('dashboard-refresh-icon');
       button.disabled = true;
@@ -709,8 +789,8 @@
       setDatabaseConnectionStatus('checking');
 
       try {
-        const freshData = await fetchProgramData(requestedProgram);
-        if (requestedProgram !== currentProgram) return;
+        const freshData = await fetchProgramData(requestedProgram, requestedBatch);
+        if (requestedProgram !== currentProgram || requestedBatch !== currentBatch) return;
 
         const getValue = id => {
           const element = document.getElementById(id);
@@ -1204,6 +1284,7 @@
             action: 'updateDashboardData',
             dashboardSessionToken: currentUser.dashboardSessionToken,
             program: currentProgram,
+            batch: currentBatch,
             rowIndex: Number(editingKpm._rowIndex),
             originalNik: String(editingKpm.NIK || '').trim(),
             originalVoucher: String(editingKpm.NO_VOUCHER || '').trim(),
@@ -2501,6 +2582,7 @@
             action: 'failedEntryFind',
             dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
             program: currentProgram,
+            batch: currentBatch,
             identifier
           })
         });
@@ -2575,6 +2657,7 @@
             action: 'failedEntrySubmit',
             dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
             program: currentProgram,
+            batch: currentBatch,
             nik: failedEntryKpm.nik,
             reason,
             documentDataUrl
@@ -2669,6 +2752,7 @@
             action: 'findDataResetCandidate',
             dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
             program: currentProgram,
+            batch: currentBatch,
             identifier
           })
         });
@@ -2684,7 +2768,7 @@
         document.getElementById('data-reset-kpm-details').innerHTML = `
           <div><span class="text-gray-500">NIK / Voucher</span><div class="font-medium">${escapeHtml(dataResetKpm.nik || '-')} / ${escapeHtml(dataResetKpm.voucher || '-')}</div></div>
           <div><span class="text-gray-500">Nama KPM</span><div class="font-medium">${escapeHtml(dataResetKpm.nama || '-')}</div></div>
-          <div><span class="text-gray-500">Program</span><div class="font-medium">${escapeHtml(dataResetKpm.program || '-')}</div></div>
+          <div><span class="text-gray-500">Program / Batch</span><div class="font-medium">${escapeHtml(dataResetKpm.program || '-')} / ${escapeHtml(dataResetKpm.batch || '-')}</div></div>
           <div><span class="text-gray-500">Status saat ini</span><div class="font-medium">${escapeHtml(dataResetKpm.statusBayar || 'Belum dibayar')}</div></div>
           <div><span class="text-gray-500">Keterangan gagal bayar</span><div class="font-medium">${escapeHtml(dataResetKpm.keterangan || '-')}</div></div>
           <div><span class="text-gray-500">File Drive terkait</span><div class="font-medium">${fileCount} file akan dipindahkan ke Sampah Drive</div></div>`;
@@ -2703,7 +2787,7 @@
       }
 
       const confirmed = window.confirm(
-        `Hapus data pembayaran untuk ${dataResetKpm.nama} (${dataResetKpm.nik}) pada program ${dataResetKpm.program}? Data bayar akan dikosongkan dan file terkait dipindahkan ke Sampah Drive.`
+        `Hapus data pembayaran untuk ${dataResetKpm.nama} (${dataResetKpm.nik}) pada program ${dataResetKpm.program}, batch ${dataResetKpm.batch}? Data bayar akan dikosongkan dan file terkait dipindahkan ke Sampah Drive.`
       );
       if (!confirmed) return;
 
@@ -2717,6 +2801,7 @@
             action: 'clearPayoutData',
             dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
             program: currentProgram,
+            batch: currentBatch,
             nik: dataResetKpm.nik
           })
         });
@@ -2875,7 +2960,13 @@
       }
       currentUser = null;
       currentProgram = "";
+      currentBatch = "";
+      batchOptionsRequest++;
       allData = [];
+      document.getElementById('select-batch').innerHTML =
+        '<option value="">Pilih program terlebih dahulu</option>';
+      document.getElementById('select-batch').disabled = true;
+      document.getElementById('btn-masuk-dashboard').disabled = true;
       failedEntryKpm = null;
       dataResetKpm = null;
       document.getElementById('form-login').reset();
