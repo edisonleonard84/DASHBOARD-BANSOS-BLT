@@ -373,11 +373,11 @@
                    class="mt-1 block w-full sm:w-[145px] border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
           </label>
 
-          <select id="filter-kabupaten" aria-label="Filter kabupaten" onchange="renderTable(true)" class="w-full sm:w-[150px] border border-gray-300 rounded px-3 py-2 text-sm">
+          <select id="filter-kabupaten" aria-label="Filter kabupaten" onchange="onKabupatenFilterChange()" class="w-full sm:w-[150px] border border-gray-300 rounded px-3 py-2 text-sm">
             <option value="">Semua Kabupaten</option>
           </select>
 
-          <select id="filter-kecamatan" aria-label="Filter kecamatan" onchange="renderTable(true)" class="w-full sm:w-[150px] border border-gray-300 rounded px-3 py-2 text-sm">
+          <select id="filter-kecamatan" aria-label="Filter kecamatan" onchange="onKecamatanFilterChange()" class="w-full sm:w-[150px] border border-gray-300 rounded px-3 py-2 text-sm">
             <option value="">Semua Kecamatan</option>
           </select>
 
@@ -866,16 +866,10 @@
     // Populate Dropdown Kabupaten, Kecamatan, dan Desa
     function populateWilayahFilters() {
       const kabSet = new Set();
-      const kecSet = new Set();
-      const desaSet = new Set();
 
       allData.forEach(item => {
         const kabupaten = String(item.NMKAB_DTKS || '').trim();
-        const kecamatan = String(item.NMKEC_DTKS || '').trim();
-        const desa = String(item.NMDESA_DTKS || '').trim();
         if (kabupaten) kabSet.add(kabupaten);
-        if (kecamatan) kecSet.add(kecamatan);
-        if (desa) desaSet.add(desa);
       });
 
       const setOptions = (selectId, placeholder, values) => {
@@ -888,8 +882,40 @@
         select.value = values.has(selectedValue) ? selectedValue : '';
       };
       setOptions('filter-kabupaten', 'Semua Kabupaten', kabSet);
+
+      const kabupaten = document.getElementById('filter-kabupaten').value;
+      const kecSet = new Set(
+        allData
+          .filter(item => !kabupaten || String(item.NMKAB_DTKS || '').trim() === kabupaten)
+          .map(item => String(item.NMKEC_DTKS || '').trim())
+          .filter(Boolean)
+      );
       setOptions('filter-kecamatan', 'Semua Kecamatan', kecSet);
+
+      const kecamatan = document.getElementById('filter-kecamatan').value;
+      const desaSet = new Set(
+        allData
+          .filter(item =>
+            (!kabupaten || String(item.NMKAB_DTKS || '').trim() === kabupaten) &&
+            (!kecamatan || String(item.NMKEC_DTKS || '').trim() === kecamatan)
+          )
+          .map(item => String(item.NMDESA_DTKS || '').trim())
+          .filter(Boolean)
+      );
       setOptions('filter-desa', 'Semua Kelurahan/Desa', desaSet);
+    }
+
+    function onKabupatenFilterChange() {
+      document.getElementById('filter-kecamatan').value = '';
+      document.getElementById('filter-desa').value = '';
+      populateWilayahFilters();
+      renderTable(true);
+    }
+
+    function onKecamatanFilterChange() {
+      document.getElementById('filter-desa').value = '';
+      populateWilayahFilters();
+      renderTable(true);
     }
 
     // Hitung Statistik Dashboard
