@@ -938,14 +938,22 @@
     }
 
     function updateStats() {
-      let totalKpm = allData.length;
+      const kabupaten = document.getElementById('filter-kabupaten').value;
+      const kec = document.getElementById('filter-kecamatan').value;
+      const desa = document.getElementById('filter-desa').value;
+      const summaryData = allData.filter(row =>
+        (!kabupaten || String(row.NMKAB_DTKS || '').trim() === kabupaten) &&
+        (!kec || String(row.NMKEC_DTKS || '').trim() === kec) &&
+        (!desa || String(row.NMDESA_DTKS || '').trim() === desa)
+      );
+      let totalKpm = summaryData.length;
       let totalRp = 0;
       let bayarKpm = 0;
       let bayarRp = 0;
       let gagalKpm = 0;
       let gagalRp = 0;
 
-      allData.forEach(row => {
+      summaryData.forEach(row => {
         const nom = Number(row.NOMINAL) || 0;
         totalRp += nom;
         
@@ -989,6 +997,7 @@
       const kec = document.getElementById('filter-kecamatan').value;
       const desa = document.getElementById('filter-desa').value;
       const statusFilter = document.getElementById('filter-status').value;
+      updateStats();
       const canEditData = String(currentUser && currentUser.role || '').trim().toLowerCase() === 'super_user';
       document.getElementById('dashboard-export-files-button').classList.toggle('hidden', !canEditData);
       document.getElementById('edit-data-header').classList.toggle('hidden', !canEditData);
