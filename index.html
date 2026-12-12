@@ -392,9 +392,14 @@
             <option value="GAGAL">Gagal Bayar</option>
           </select>
 
-          <button onclick="exportCSV()" class="sm:ml-auto bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded shadow flex items-center justify-center gap-2">
-            <i class="fa-solid fa-file-excel"></i> Export CSV
-          </button>
+          <div class="sm:ml-auto flex flex-wrap gap-2">
+            <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded shadow flex items-center justify-center gap-2">
+              <i class="fa-solid fa-file-excel"></i> Export CSV
+            </button>
+            <button id="dashboard-export-files-button" type="button" onclick="exportFiles()" class="hidden bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm px-4 py-2 rounded shadow flex items-center justify-center gap-2">
+              <i class="fa-solid fa-file-zipper" aria-hidden="true"></i> Export File
+            </button>
+          </div>
         </div>
         <p id="dashboard-date-filter-message" class="hidden mt-2 text-xs text-red-600" role="status" aria-live="polite"></p>
       </div>
@@ -959,6 +964,7 @@
       const desa = document.getElementById('filter-desa').value;
       const statusFilter = document.getElementById('filter-status').value;
       const canEditData = String(currentUser && currentUser.role || '').trim().toLowerCase() === 'super_user';
+      document.getElementById('dashboard-export-files-button').classList.toggle('hidden', !canEditData);
       document.getElementById('edit-data-header').classList.toggle('hidden', !canEditData);
       const dateFilterMessage = document.getElementById('dashboard-date-filter-message');
       const invalidDateRange = startDate && endDate && startDate > endDate;
@@ -1325,6 +1331,55 @@
       a.href = url;
       a.download = `Laporan_PGC_${currentProgram.replace(/\s+/g, '_')}.csv`;
       a.click();
+    }
+
+    async function exportFiles() {
+      if (String(currentUser && currentUser.role || '').trim().toLowerCase() !== 'super_user') {
+        return alert('Hanya role super_user yang dapat mengekspor file KPM/KTP.');
+      }
+      if (filteredData.length === 0) return alert('Tidak ada data sesuai filter untuk diexport.');
+      const rowIndexes = filteredData.map(row => Number(row._rowIndex));
+      if (rowIndexes.some(rowIndex => !Number.isInteger(rowIndex) || rowIndex < 2)) {
+        return alert('Nomor baris data tidak valid. Muat ulang data sebelum mengekspor file.');
+      }
+
+      const button = document.getElementById('dashboard-export-files-button');
+      button.disabled = true;
+      button.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Menyiapkan ZIP...';
+      try {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'exportDashboardFiles',
+            dashboardSessionToken: currentUser && currentUser.dashboardSessionToken,
+            program: currentProgram,
+            batch: currentBatch,
+            rowIndexes
+          })
+        });
+        if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
+        const result = await response.json();
+        if (result.status !== 'success' || !result.archiveBase64) {
+          throw new Error(result.message || 'File KPM/KTP gagal diekspor.');
+        }
+
+        const archiveBytes = Uint8Array.from(atob(result.archiveBase64), character => character.charCodeAt(0));
+        const archive = new Blob([archiveBytes], { type: 'application/zip' });
+        const url = URL.createObjectURL(archive);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = result.fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        alert(`${result.fileCount} file KPM/KTP dari ${result.rowCount} data berhasil disiapkan.`);
+      } catch (error) {
+        alert(error.message || 'Gagal mengekspor file KPM/KTP dari Google Drive.');
+      } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="fa-solid fa-file-zipper" aria-hidden="true"></i> Export File';
+      }
     }
 
     function setReportAccess() {
