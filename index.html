@@ -1444,19 +1444,36 @@
     function renderUploadDataForm() {
       const content = document.getElementById('report-page-content');
       content.innerHTML = `
-        <form id="database-upload-form" class="bg-white rounded-lg shadow p-6 space-y-4 max-w-3xl">
-          <div>
-            <label for="database-upload-file" class="block text-sm font-medium mb-1">File Excel</label>
-            <input id="database-upload-file" type="file" accept=".xlsx,.xls" required
-              class="block w-full text-sm text-gray-700 file:mr-3 file:rounded file:border-0 file:bg-gray-100 file:px-3 file:py-2">
-          </div>
-          <div id="database-upload-message" class="hidden whitespace-pre-line rounded border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
-          <button id="database-upload-submit" type="submit"
-            class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-5 py-2 rounded text-sm">
-            <i class="fa-solid fa-file-arrow-up mr-1"></i> Upload Data
-          </button>
-        </form>`;
+        <div class="space-y-6 max-w-3xl">
+          <form id="database-upload-form" class="bg-white rounded-lg shadow p-6 space-y-4">
+            <div>
+              <label for="database-upload-file" class="block text-sm font-medium mb-1">File Excel</label>
+              <input id="database-upload-file" type="file" accept=".xlsx,.xls" required
+                class="block w-full text-sm text-gray-700 file:mr-3 file:rounded file:border-0 file:bg-gray-100 file:px-3 file:py-2">
+            </div>
+            <div id="database-upload-message" class="hidden whitespace-pre-line rounded border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+            <button id="database-upload-submit" type="submit"
+              class="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-5 py-2 rounded text-sm">
+              <i class="fa-solid fa-file-arrow-up mr-1"></i> Upload Data
+            </button>
+          </form>
+          <form id="payment-csv-upload-form" class="bg-white rounded-lg shadow p-6 space-y-4">
+            <div>
+              <h3 class="text-base font-semibold text-gray-800">Upload Data Pembayaran CSV</h3>
+              <p class="mt-1 text-xs text-gray-500">Gunakan file bernama <strong>pmi.csv</strong> dengan pembatas <strong>|</strong>. Data dengan nomor voucher yang sama akan diperbarui.</p>
+              <label for="payment-csv-upload-file" class="block text-sm font-medium mt-4 mb-1">File CSV Pembayaran</label>
+              <input id="payment-csv-upload-file" type="file" accept=".csv,text/csv" required
+                class="block w-full text-sm text-gray-700 file:mr-3 file:rounded file:border-0 file:bg-gray-100 file:px-3 file:py-2">
+            </div>
+            <div id="payment-csv-upload-message" class="hidden whitespace-pre-line rounded border px-3 py-2 text-sm" role="status" aria-live="polite"></div>
+            <button id="payment-csv-upload-submit" type="submit"
+              class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white px-5 py-2 rounded text-sm">
+              <i class="fa-solid fa-file-csv mr-1"></i> Upload CSV Pembayaran
+            </button>
+          </form>
+        </div>`;
       document.getElementById('database-upload-form').addEventListener('submit', uploadDatabaseExcel);
+      document.getElementById('payment-csv-upload-form').addEventListener('submit', uploadPaymentCsv);
     }
 
     function setDatabaseUploadMessage(text, type) {
@@ -1472,6 +1489,119 @@
         message.classList.add('border-blue-200', 'bg-blue-50', 'text-blue-700');
       } else {
         message.classList.add('border-green-200', 'bg-green-50', 'text-green-700');
+      }
+    }
+
+    function setPaymentCsvUploadMessage(text, type) {
+      const message = document.getElementById('payment-csv-upload-message');
+      if (!message) return;
+      message.textContent = text;
+      message.classList.remove('hidden', 'border-red-200', 'bg-red-50', 'text-red-700', 'border-amber-200', 'bg-amber-50', 'text-amber-800', 'border-green-200', 'bg-green-50', 'text-green-700', 'border-blue-200', 'bg-blue-50', 'text-blue-700');
+      if (type === 'error') message.classList.add('border-red-200', 'bg-red-50', 'text-red-700');
+      else if (type === 'warning') message.classList.add('border-amber-200', 'bg-amber-50', 'text-amber-800');
+      else if (type === 'info') message.classList.add('border-blue-200', 'bg-blue-50', 'text-blue-700');
+      else message.classList.add('border-green-200', 'bg-green-50', 'text-green-700');
+    }
+
+    function parsePipeCsv(text) {
+      const rows = [];
+      let row = [];
+      let value = '';
+      let quoted = false;
+      const source = String(text || '').replace(/^\uFEFF/, '');
+      for (let i = 0; i < source.length; i++) {
+        const char = source[i];
+        if (char === '"') {
+          if (quoted && source[i + 1] === '"') {
+            value += '"';
+            i++;
+          } else {
+            quoted = !quoted;
+          }
+        } else if (char === '|' && !quoted) {
+          row.push(value);
+          value = '';
+        } else if ((char === '\n' || char === '\r') && !quoted) {
+          if (char === '\r' && source[i + 1] === '\n') i++;
+          row.push(value);
+          value = '';
+          if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+          row = [];
+        } else {
+          value += char;
+        }
+      }
+      row.push(value);
+      if (row.some(cell => String(cell).trim() !== '')) rows.push(row);
+      return rows;
+    }
+
+    async function uploadPaymentCsv(event) {
+      event.preventDefault();
+      if (String(currentUser && currentUser.role || '').trim().toLowerCase() !== 'super_user') {
+        setPaymentCsvUploadMessage('Hanya role super_user yang dapat mengunggah data pembayaran.', 'error');
+        return;
+      }
+      const file = document.getElementById('payment-csv-upload-file').files[0];
+      const button = document.getElementById('payment-csv-upload-submit');
+      if (!file) {
+        setPaymentCsvUploadMessage('Pilih file CSV terlebih dahulu.', 'error');
+        return;
+      }
+      if (file.name.toLowerCase() !== 'pmi.csv') {
+        setPaymentCsvUploadMessage('Nama file harus pmi.csv.', 'error');
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setPaymentCsvUploadMessage('Ukuran file maksimal 10 MB.', 'error');
+        return;
+      }
+      if (!currentUser.dashboardSessionToken) {
+        setPaymentCsvUploadMessage('Sesi dashboard tidak berlaku. Silakan login kembali.', 'error');
+        return;
+      }
+
+      button.disabled = true;
+      setPaymentCsvUploadMessage('Membaca file CSV...', 'info');
+      try {
+        const text = await file.text();
+        const parsedRows = parsePipeCsv(text);
+        if (!parsedRows.length) throw new Error('File CSV tidak berisi data.');
+        if (parsedRows.length > 10001) throw new Error('Maksimal 10.000 baris data dapat diunggah sekaligus.');
+
+        const headers = ['No', 'Nomor Cekpos', 'Nama Penerima', 'Kode KPRK', 'Provinsi', 'Kab / Kota', 'Kecamatan', 'Kelurahan', 'No.Danom', 'Alamat', 'Status', 'Petugas Bayar', 'Tanggal Bayar', 'Kantor Bayar', 'Nominal'];
+        const normalizeHeader = value => String(value == null ? '' : value).trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+        const firstRowMatchesHeader = parsedRows[0].length === headers.length
+          && parsedRows[0].every((value, index) => normalizeHeader(value) === normalizeHeader(headers[index]));
+        const rows = firstRowMatchesHeader ? parsedRows.slice(1) : parsedRows;
+        if (!rows.length) throw new Error('File CSV hanya berisi header dan tidak memiliki baris data.');
+        if (rows.length > 10000) throw new Error('Maksimal 10.000 baris data dapat diunggah sekaligus.');
+        if (rows.some(row => row.length !== headers.length)) {
+          throw new Error(`Setiap baris CSV harus memiliki tepat ${headers.length} kolom yang dipisahkan tanda |.`);
+        }
+
+        setPaymentCsvUploadMessage('Mengirim data ke Google Sheets...', 'info');
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'uploadPaymentCsv',
+            dashboardSessionToken: currentUser.dashboardSessionToken,
+            filename: file.name,
+            rows,
+            headerSkipped: firstRowMatchesHeader
+          })
+        });
+        if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
+        const result = await response.json();
+        if (result.status !== 'success') throw new Error(result.message || 'Upload CSV pembayaran gagal.');
+
+        document.getElementById('payment-csv-upload-form').reset();
+        setPaymentCsvUploadMessage(`Upload selesai: ${result.added} baris ditambahkan, ${result.updated} voucher diperbarui.`, result.updated ? 'warning' : 'success');
+        if (currentProgram) await refreshDashboardData();
+      } catch (error) {
+        setPaymentCsvUploadMessage(error && error.message ? error.message : String(error), 'error');
+      } finally {
+        button.disabled = false;
       }
     }
 
