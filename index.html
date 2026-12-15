@@ -1460,7 +1460,13 @@
           <form id="payment-csv-upload-form" class="bg-white rounded-lg shadow p-6 space-y-4">
             <div>
               <h3 class="text-base font-semibold text-gray-800">Upload Data Pembayaran CSV</h3>
-              <p class="mt-1 text-xs text-gray-500">Gunakan file bernama <strong>pmi.csv</strong> dengan pembatas <strong>|</strong>. Data dengan nomor voucher yang sama akan diperbarui.</p>
+              <p class="mt-1 text-xs text-gray-500">Gunakan pembatas <strong>|</strong>. Data dengan nomor voucher yang sama akan diperbarui.</p>
+              <label for="payment-csv-type" class="block text-sm font-medium mt-4 mb-1">Jenis Pembayaran</label>
+              <select id="payment-csv-type" class="block w-full border border-gray-300 rounded px-3 py-2 text-sm text-gray-700">
+                <option value="pmi">PMI - file pmi_bayar.csv</option>
+                <option value="bsu">BSU - file bsu_bayar.csv</option>
+              </select>
+              <p id="payment-csv-file-help" class="mt-1 text-xs text-gray-500">Gunakan file bernama <strong>pmi_bayar.csv</strong>.</p>
               <label for="payment-csv-upload-file" class="block text-sm font-medium mt-4 mb-1">File CSV Pembayaran</label>
               <input id="payment-csv-upload-file" type="file" accept=".csv,text/csv" required
                 class="block w-full text-sm text-gray-700 file:mr-3 file:rounded file:border-0 file:bg-gray-100 file:px-3 file:py-2">
@@ -1474,6 +1480,18 @@
         </div>`;
       document.getElementById('database-upload-form').addEventListener('submit', uploadDatabaseExcel);
       document.getElementById('payment-csv-upload-form').addEventListener('submit', uploadPaymentCsv);
+      const updatePaymentCsvFileHelp = () => {
+        const isBsu = document.getElementById('payment-csv-type').value === 'bsu';
+        document.getElementById('payment-csv-file-help').innerHTML =
+          `Gunakan file bernama <strong>${isBsu ? 'bsu_bayar.csv' : 'pmi_bayar.csv'}</strong>.`;
+      };
+      document.getElementById('payment-csv-type').addEventListener('change', event => {
+        updatePaymentCsvFileHelp();
+        document.getElementById('payment-csv-upload-file').value = '';
+      });
+      document.getElementById('payment-csv-upload-form').addEventListener('reset', () => {
+        setTimeout(updatePaymentCsvFileHelp, 0);
+      });
     }
 
     function setDatabaseUploadMessage(text, type) {
@@ -1543,13 +1561,15 @@
         return;
       }
       const file = document.getElementById('payment-csv-upload-file').files[0];
+      const paymentType = document.getElementById('payment-csv-type').value;
       const button = document.getElementById('payment-csv-upload-submit');
       if (!file) {
         setPaymentCsvUploadMessage('Pilih file CSV terlebih dahulu.', 'error');
         return;
       }
-      if (file.name.toLowerCase() !== 'pmi.csv') {
-        setPaymentCsvUploadMessage('Nama file harus pmi.csv.', 'error');
+      const expectedFilename = paymentType === 'bsu' ? 'bsu_bayar.csv' : 'pmi_bayar.csv';
+      if (file.name.toLowerCase() !== expectedFilename) {
+        setPaymentCsvUploadMessage(`Nama file harus ${expectedFilename}.`, 'error');
         return;
       }
       if (file.size > 10 * 1024 * 1024) {
@@ -2074,14 +2094,14 @@
         return `
           <tr class="${rowClass}">
             <td class="px-3 py-2 font-medium">${escapeHtml(group.label)}</td>
-            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.allocationKpm, reportKey, 'allocation', reportLabel)}</td>
-            <td class="px-3 py-2 text-right">${renderRpCell(group.allocationRp)}</td>
-            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.distributedKpm, reportKey, 'distributed', reportLabel, 'text-green-700')}</td>
-            <td class="px-3 py-2 text-right text-green-700">${renderRpCell(group.distributedRp)}</td>
-            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.failedKpm, reportKey, 'failed', reportLabel, 'text-red-700')}</td>
-            <td class="px-3 py-2 text-right text-red-700">${renderRpCell(group.failedRp)}</td>
-            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.remainingKpm, reportKey, 'remaining', reportLabel, 'text-amber-700')}</td>
-            <td class="px-3 py-2 text-right text-amber-700">${renderRpCell(group.remainingRp)}</td>
+            <td class="px-1 py-2 text-right break-words">${renderReportKpmCount(group.allocationKpm, reportKey, 'allocation', reportLabel)}</td>
+            <td class="px-1 py-2 text-right break-words">${renderRpCell(group.allocationRp)}</td>
+            <td class="px-1 py-2 text-right break-words">${renderReportKpmCount(group.distributedKpm, reportKey, 'distributed', reportLabel, 'text-green-700')}</td>
+            <td class="px-1 py-2 text-right text-green-700 break-words">${renderRpCell(group.distributedRp)}</td>
+            <td class="px-1 py-2 text-right break-words">${renderReportKpmCount(group.failedKpm, reportKey, 'failed', reportLabel, 'text-red-700')}</td>
+            <td class="px-1 py-2 text-right text-red-700 break-words">${renderRpCell(group.failedRp)}</td>
+            <td class="px-1 py-2 text-right break-words">${renderReportKpmCount(group.remainingKpm, reportKey, 'remaining', reportLabel, 'text-amber-700')}</td>
+            <td class="px-1 py-2 text-right text-amber-700 break-words">${renderRpCell(group.remainingRp)}</td>
             <td class="px-3 py-2">
               <div class="flex items-center gap-2 min-w-32">
                 <span class="w-14 text-right">${percentage.toFixed(2)}%</span>
@@ -2204,7 +2224,7 @@
           </div>
           <p class="mt-3 text-xs text-gray-500">Rentang tanggal menyaring seluruh data berdasarkan tanggal bayar sebelum rekap dihitung.</p>
         </section>
-        <div id="region-report-results" class="md:flex-1 md:min-h-0 md:overflow-auto"></div>`;
+        <div id="region-report-results" class="min-w-0 md:flex-1 md:min-h-0 md:overflow-y-auto"></div>`;
 
       setRegionFilterOptions('region-county-filter', 'Semua Kabupaten', allData.map(row => row.NMKAB_DTKS));
       populateRegionDistrictFilter('');
@@ -2382,55 +2402,63 @@
         const regionCells = isTotal
           ? '<td colspan="3" class="px-3 py-2 font-bold">Grand Total</td>'
           : `
-              <td class="px-3 py-2">${escapeHtml(group.kab)}</td>
-              <td class="px-3 py-2">${escapeHtml(group.kec)}</td>
-              <td class="px-3 py-2">${escapeHtml(group.desa)}</td>`;
+              <td class="px-1 py-2 align-top break-words">${escapeHtml(group.kab)}</td>
+              <td class="px-1 py-2 align-top break-words">${escapeHtml(group.kec)}</td>
+              <td class="px-1 py-2 align-top break-words">${escapeHtml(group.desa)}</td>`;
         const rowClass = isTotal ? 'bg-gray-200 font-bold border-t-2 border-gray-400' : 'border-t border-gray-200';
         return `
           <tr class="${rowClass}">
             ${regionCells}
-            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.allocationKpm, reportKey, 'allocation', reportLabel)}</td>
-            <td class="px-3 py-2 text-right">${renderRpCell(group.allocationRp)}</td>
-            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.distributedKpm, reportKey, 'distributed', reportLabel, 'text-green-700')}</td>
-            <td class="px-3 py-2 text-right text-green-700">${renderRpCell(group.distributedRp)}</td>
-            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.failedKpm, reportKey, 'failed', reportLabel, 'text-red-700')}</td>
-            <td class="px-3 py-2 text-right text-red-700">${renderRpCell(group.failedRp)}</td>
-            <td class="px-3 py-2 text-right">${renderReportKpmCount(group.remainingKpm, reportKey, 'remaining', reportLabel, 'text-amber-700')}</td>
-            <td class="px-3 py-2 text-right text-amber-700">${renderRpCell(group.remainingRp)}</td>
-            <td class="px-3 py-2">
-              <div class="flex items-center gap-2 min-w-32">
-                <span class="w-14 text-right">${percentage.toFixed(2)}%</span>
-                <div class="h-3 flex-1 bg-gray-200 rounded overflow-hidden">
-                  <div class="h-full bg-green-500" style="width: ${percentage}%"></div>
-                </div>
+            <td class="px-1 py-2 text-right break-words">${renderReportKpmCount(group.allocationKpm, reportKey, 'allocation', reportLabel)}</td>
+            <td class="px-1 py-2 text-right break-words">${renderRpCell(group.allocationRp)}</td>
+            <td class="px-1 py-2 text-right break-words">${renderReportKpmCount(group.distributedKpm, reportKey, 'distributed', reportLabel, 'text-green-700')}</td>
+            <td class="px-1 py-2 text-right text-green-700 break-words">${renderRpCell(group.distributedRp)}</td>
+            <td class="px-1 py-2 text-right break-words">${renderReportKpmCount(group.failedKpm, reportKey, 'failed', reportLabel, 'text-red-700')}</td>
+            <td class="px-1 py-2 text-right text-red-700 break-words">${renderRpCell(group.failedRp)}</td>
+            <td class="px-1 py-2 text-right break-words">${renderReportKpmCount(group.remainingKpm, reportKey, 'remaining', reportLabel, 'text-amber-700')}</td>
+            <td class="px-1 py-2 text-right text-amber-700 break-words">${renderRpCell(group.remainingRp)}</td>
+            <td class="px-1 py-2 text-center align-top">
+              <div class="text-right">${percentage.toFixed(2)}%</div>
+              <div class="mt-1 h-2 w-full rounded bg-gray-200 overflow-hidden">
+                <div class="h-full bg-green-500" style="width: ${percentage}%"></div>
               </div>
             </td>
           </tr>`;
       };
 
       content.innerHTML = `
-        <div class="bg-white rounded-lg shadow">
-          <table class="w-full text-xs text-left whitespace-nowrap">
+        <div class="w-full overflow-hidden rounded-lg bg-white shadow">
+          <table class="w-full table-fixed text-[10px] sm:text-xs text-left break-words">
+            <colgroup>
+              <col class="w-[6%]">
+              <col class="w-[8%]">
+              <col class="w-[18%]">
+              <col class="w-[7%]"><col class="w-[7%]">
+              <col class="w-[7%]"><col class="w-[7%]">
+              <col class="w-[7%]"><col class="w-[7%]">
+              <col class="w-[7%]"><col class="w-[7%]">
+              <col class="w-[12%]">
+            </colgroup>
             <thead class="sticky top-0 z-10 bg-gray-200 text-gray-800 uppercase">
               <tr>
-                <th rowspan="2" class="px-3 py-2 border border-gray-300">KAB</th>
-                <th rowspan="2" class="px-3 py-2 border border-gray-300">KEC</th>
-                <th rowspan="2" class="px-3 py-2 border border-gray-300">DESA</th>
-                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Alokasi</th>
-                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Realisasi Salur</th>
-                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Gagal Salur</th>
-                <th colspan="2" class="px-3 py-2 text-center border border-gray-300">Sisa Salur</th>
-                <th rowspan="2" class="px-3 py-2 text-center border border-gray-300">Persentase Salur</th>
+                <th rowspan="2" class="px-1 py-2 border border-gray-300 break-words">KAB</th>
+                <th rowspan="2" class="px-1 py-2 border border-gray-300 break-words">KEC</th>
+                <th rowspan="2" class="px-1 py-2 border border-gray-300 break-words">DESA</th>
+                <th colspan="2" class="px-1 py-2 text-center border border-gray-300 break-words">Alokasi</th>
+                <th colspan="2" class="px-1 py-2 text-center border border-gray-300 break-words">Realisasi Salur</th>
+                <th colspan="2" class="px-1 py-2 text-center border border-gray-300 break-words">Gagal Salur</th>
+                <th colspan="2" class="px-1 py-2 text-center border border-gray-300 break-words">Sisa Salur</th>
+                <th rowspan="2" class="px-1 py-2 text-center border border-gray-300 break-words">Persentase Salur</th>
               </tr>
               <tr>
-                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
-                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
-                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
-                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
-                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
-                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
-                <th class="px-3 py-2 text-right border border-gray-300">KPM</th>
-                <th class="px-3 py-2 text-right border border-gray-300">Nominal</th>
+                <th class="px-0.5 py-2 text-right border border-gray-300 break-words">KPM</th>
+                <th class="px-0.5 py-2 text-right border border-gray-300 break-words">Nominal</th>
+                <th class="px-0.5 py-2 text-right border border-gray-300 break-words">KPM</th>
+                <th class="px-0.5 py-2 text-right border border-gray-300 break-words">Nominal</th>
+                <th class="px-0.5 py-2 text-right border border-gray-300 break-words">KPM</th>
+                <th class="px-0.5 py-2 text-right border border-gray-300 break-words">Nominal</th>
+                <th class="px-0.5 py-2 text-right border border-gray-300 break-words">KPM</th>
+                <th class="px-0.5 py-2 text-right border border-gray-300 break-words">Nominal</th>
               </tr>
             </thead>
             <tbody>
@@ -3039,6 +3067,15 @@
       const home = document.getElementById('dashboard-home');
       const report = document.getElementById('report-page');
       const role = String(currentUser && currentUser.role || '').trim().toLowerCase();
+      const setDashboardContentPage = showHome => {
+        home.classList.toggle('hidden', !showHome);
+        home.classList.toggle('md:flex', showHome);
+        home.style.display = showHome ? 'flex' : 'none';
+        report.classList.toggle('hidden', showHome);
+        report.style.display = showHome ? 'none' : 'block';
+        home.style.width = showHome ? '100%' : '0';
+        report.style.width = showHome ? '0' : '100%';
+      };
 
       if (role === 'petugas' && page !== 'daily') {
         alert('Role petugas hanya dapat mengakses menu Realisasi Harian.');
@@ -3050,9 +3087,7 @@
           return;
         }
         activeReportPage = page;
-        home.classList.add('hidden');
-        home.classList.remove('md:flex');
-        report.classList.remove('hidden');
+        setDashboardContentPage(false);
         document.getElementById('report-page-title').innerText = 'Hapus Data';
         document.getElementById('report-page-description').innerText = 'Cari KPM berdasarkan NIK atau nomor voucher. Hanya data pembayaran yang dikosongkan.';
         document.getElementById('report-page-description').classList.remove('hidden');
@@ -3066,9 +3101,7 @@
           return;
         }
         activeReportPage = page;
-        home.classList.add('hidden');
-        home.classList.remove('md:flex');
-        report.classList.remove('hidden');
+        setDashboardContentPage(false);
         document.getElementById('report-page-title').innerText = 'Entri Gagal Bayar';
         document.getElementById('report-page-description').innerText = 'Cari penerima dengan NIK atau nomor voucher, lalu unggah PDF bukti gagal bayar.';
         document.getElementById('report-page-description').classList.remove('hidden');
@@ -3082,9 +3115,7 @@
           return;
         }
         activeReportPage = 'users';
-        home.classList.add('hidden');
-        home.classList.remove('md:flex');
-        report.classList.remove('hidden');
+        setDashboardContentPage(false);
         document.getElementById('report-page-title').innerText = 'Manajemen Pengguna';
         const description = document.getElementById('report-page-description');
         description.innerText = 'Form registrasi akun petugas.';
@@ -3099,9 +3130,7 @@
           return;
         }
         activeReportPage = page;
-        home.classList.add('hidden');
-        home.classList.remove('md:flex');
-        report.classList.remove('hidden');
+        setDashboardContentPage(false);
         document.getElementById('report-page-title').innerText = 'Upload Data';
         const description = document.getElementById('report-page-description');
         description.innerText = '';
@@ -3124,9 +3153,7 @@
       activeReportPage = page;
       if (page === 'home') {
         officeLookupRequest++;
-        report.classList.add('hidden');
-        home.classList.remove('hidden');
-        home.classList.add('md:flex');
+        setDashboardContentPage(true);
         return;
       }
 
@@ -3141,15 +3168,14 @@
       const description = document.getElementById('report-page-description');
       description.innerText = titles[page][1];
       description.classList.toggle('hidden', !titles[page][1]);
-      home.classList.add('hidden');
-      home.classList.remove('md:flex');
-      report.classList.remove('hidden');
+      setDashboardContentPage(false);
       report.classList.remove('md:flex', 'md:flex-col', 'md:overflow-hidden');
       report.classList.add('md:overflow-y-auto');
       const reportContent = document.getElementById('report-page-content');
       reportContent.className = '';
 
       if (page === 'region') {
+        report.style.display = 'flex';
         report.classList.remove('md:overflow-y-auto');
         report.classList.add('md:flex', 'md:flex-col', 'md:overflow-hidden');
         reportContent.className = 'md:flex md:flex-1 md:min-h-0 md:flex-col';
