@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HUPA - Generator PDF & Kirim WhatsApp PIC</title>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- SheetJS (Membaca file Excel .xlsx / .xls / .csv) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  
+  <!-- jsPDF & jsPDF-AutoTable (Generate PDF A4 presisi) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  
+  <!-- JSZip (Download massal seluruh PDF dalam 1 file ZIP) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              800: '#1e3a8a',
+              900: '#172554',
+            },
+            wa: {
+              500: '#25D366',
+              600: '#128C7E',
+              700: '#075E54',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar untuk tabel & preview */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    
+    /* Kertas A4 Preview */
+    .a4-paper {
+      aspect-ratio: 210 / 297;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="bg-white p-1.5 rounded-xl border border-white/20">
+          <img src="PosIND_Main%20Color.png" alt="Logo Pos Indonesia" class="h-9 w-auto object-contain" />
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight">HUPA</h1>
+            <span class="text-[11px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-300/30 px-2 py-0.5 rounded-full">PDF & WhatsApp</span>
+          </div>
+          <p class="text-xs text-blue-100/90">Generator Surat Pemberitahuan & Daftar Penerima per Perusahaan/PIC</p>
+        </div>
+      </div>
+
+      <!-- Action Buttons Header -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="openGoogleSheetsImport()" class="inline-flex items-center gap-2 bg-emerald-500/90 hover:bg-emerald-500 text-white border border-white/20 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-xl transition cursor-pointer">
+          <i data-lucide="cloud-download" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Sinkron Google Sheets</span>
+          <span class="sm:hidden">Sheets</span>
+        </button>
+        <button onclick="openModal('modal-import')" class="inline-flex items-center gap-2 bg-white text-brand-800 hover:bg-blue-50 font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-sm transition cursor-pointer">
+          <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+          <span>Import Data Excel / Sheets</span>
+        </button>
+        <button onclick="openModal('modal-template')" class="inline-flex items-center gap-2 bg-brand-600/80 hover:bg-brand-600 text-white border border-white/20 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-xl transition cursor-pointer">
+          <i data-lucide="settings-2" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Atur Kop & Pesan WA</span>
+          <span class="sm:hidden">Template</span>
+        </button>
+        <button onclick="downloadAllZip()" id="btn-batch-zip" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow-sm transition cursor-pointer">
+          <i data-lucide="archive" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Unduh Semua PDF (.ZIP)</span>
+          <span class="md:hidden">ZIP</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    
+    <!-- Summary Statistics Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+        <div class="p-3 rounded-xl bg-blue-50 text-brand-600">
+          <i data-lucide="building-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-500">Total Perusahaan</p>
+          <p id="stat-companies" class="text-xl font-bold text-slate-800">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+        <div class="p-3 rounded-xl bg-indigo-50 text-indigo-600">
+          <i data-lucide="users" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-500">Total Penerima (Database)</p>
+          <p id="stat-recipients" class="text-xl font-bold text-slate-800">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+        <div class="p-3 rounded-xl bg-emerald-50 text-emerald-600">
+          <i data-lucide="phone-call" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-500">PIC Siap WhatsApp</p>
+          <p id="stat-wa-ready" class="text-xl font-bold text-emerald-600">0</p>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+        <div class="p-3 rounded-xl bg-amber-50 text-amber-600">
+          <i data-lucide="alert-circle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p class="text-xs font-medium text-slate-500">Tanpa No. WA PIC</p>
+          <p id="stat-wa-missing" class="text-xl font-bold text-amber-600">0</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Split Layout: Left Company List, Right PDF Preview & WA Sender -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- Left Column: Daftar Perusahaan (Data_pic) -->
+      <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+        <div class="p-4 border-b border-slate-100 bg-slate-50/60">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="list-filter" class="w-4 h-4 text-brand-600"></i>
+              Daftar Perusahaan / Instansi
+            </h2>
+            <span id="data-source-badge" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-blue-100 text-brand-800">
+              Data Program HUPA
+            </span>
+          </div>
+
+          <!-- Search & Filter -->
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="text-xs font-medium text-slate-600">
+                Kabupaten
+                <select id="surat-kabupaten-filter" onchange="onSuratKabupatenChange()" class="mt-1 block w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600">
+                  <option value="">Semua Kabupaten</option>
+                </select>
+              </label>
+              <label class="text-xs font-medium text-slate-600">
+                Perusahaan
+                <select id="surat-company-filter" onchange="onSuratCompanyChange()" class="mt-1 block w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600">
+                  <option value="">Semua Perusahaan</option>
+                </select>
+              </label>
+            </div>
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input type="text" id="search-input" placeholder="Cari nama perusahaan, PIC, atau kabupaten..." 
+                class="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600 transition" />
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="setFilter('all')" id="filter-all" class="filter-btn active text-xs font-semibold px-3 py-1.5 rounded-lg bg-brand-600 text-white transition cursor-pointer">
+                Semua
+              </button>
+              <button onclick="setFilter('has_wa')" id="filter-has_wa" class="filter-btn text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+                Ada No. WA
+              </button>
+              <button onclick="setFilter('no_wa')" id="filter-no_wa" class="filter-btn text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+                Tanpa No. WA
+              </button>
+              <button onclick="setFilter('has_detail')" id="filter-has_detail" class="filter-btn text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 transition cursor-pointer">
+                Ada Rincian NIK
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Company List Container -->
+        <div id="company-list" class="divide-y divide-slate-100 max-h-[650px] overflow-y-auto">
+          <!-- Diisi via JS -->
+        </div>
+      </section>
+
+      <!-- Right Column: Document Preview & Actions -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+        <!-- Toolbar Aksi PDF & WhatsApp -->
+        <div class="p-4 border-b border-slate-100 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-medium text-slate-500">Pratinjau Dokumen PDF (A4)</p>
+            <h3 id="preview-company-title" class="font-bold text-slate-800 text-sm sm:text-base truncate max-w-xs sm:max-w-md">
+              Pilih perusahaan di sebelah kiri
+            </h3>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="downloadCurrentPDF()" class="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
+              <i data-lucide="file-down" class="w-4 h-4"></i>
+              <span>Unduh PDF</span>
+            </button>
+
+            <button onclick="downloadAndSendWA()" class="inline-flex items-center gap-1.5 bg-wa-600 hover:bg-wa-700 text-white font-semibold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span>Unduh PDF & Kirim WA</span>
+            </button>
+
+            <button onclick="sharePDFNative()" id="btn-native-share" title="Bagikan langsung file PDF (HP/Tablet)" class="hidden sm:inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs sm:text-sm px-3 py-2.5 rounded-xl transition cursor-pointer">
+              <i data-lucide="share-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Edit Nomor WA / PIC Cepat jika kosong atau salah -->
+        <div id="quick-pic-bar" class="px-4 py-2.5 bg-amber-50/70 border-b border-amber-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 text-amber-800">
+            <i data-lucide="user-check" class="w-4 h-4 text-amber-600 shrink-0"></i>
+            <span>PIC: <strong id="bar-pic-name">-</strong> | WhatsApp: <strong id="bar-pic-wa">-</strong></span>
+          </div>
+          <button onclick="openEditPicModal()" class="text-brand-700 hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer">
+            <i data-lucide="pencil" class="w-3 h-3"></i> Edit PIC / No. WA
+          </button>
+        </div>
+
+        <!-- Visual Preview Kertas A4 -->
+        <div class="p-4 sm:p-6 bg-slate-200/70 overflow-x-auto flex justify-center">
+          <div id="pdf-preview-sheet" class="bg-white w-full max-w-[680px] min-h-[840px] p-6 sm:p-10 rounded-lg shadow-lg text-slate-900 flex flex-col justify-between border border-slate-300/60">
+            <!-- Konten Preview Dirender via JS -->
+          </div>
+        </div>
+
+        <!-- Panduan Pengiriman File di WhatsApp Web/Desktop -->
+        <div class="p-3.5 bg-blue-50/70 border-t border-blue-100 text-xs text-slate-600 flex items-start gap-2.5">
+          <i data-lucide="info" class="w-4 h-4 text-brand-600 shrink-0 mt-0.5"></i>
+          <p>
+            <strong>Tips Pengiriman WhatsApp:</strong> Saat Anda menekan tombol <span class="font-semibold text-wa-700">Unduh PDF & Kirim WA</span>, file PDF otomatis tersimpan di folder <em>Downloads</em> Anda dan jendela WhatsApp PIC akan langsung terbuka dengan teks pengantar siap kirim. Anda tinggal menarik/melampirkan file PDF tersebut ke kolom chat.
+          </p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL 1: IMPORT DATA EXCEL / GOOGLE SHEETS -->
+  <div id="modal-import" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-brand-100 text-brand-700 rounded-xl">
+            <i data-lucide="database" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-slate-800">Import Data HUPA</h3>
+            <p class="text-xs text-slate-500">Mendukung file Excel (.xlsx) dengan tab <code class="bg-slate-200 px-1 rounded">Database</code> & <code class="bg-slate-200 px-1 rounded">Data_pic</code></p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-import')" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Tabs Import -->
+      <div class="flex border-b border-slate-200 px-6 bg-white">
+        <button onclick="switchImportTab('excel')" id="tab-btn-excel" class="import-tab-btn py-3 px-4 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 cursor-pointer">
+          1. Upload File Excel (.xlsx)
+        </button>
+        <button onclick="switchImportTab('paste')" id="tab-btn-paste" class="import-tab-btn py-3 px-4 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
+          2. Copy-Paste dari Google Sheets
+        </button>
+        <button onclick="switchImportTab('google')" id="tab-btn-google" class="import-tab-btn py-3 px-4 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer">
+          3. Database Google Sheets
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-5">
+        <!-- Tab 1: Upload Excel -->
+        <div id="import-panel-excel" class="space-y-4">
+          <div class="border-2 border-dashed border-slate-300 hover:border-brand-500 rounded-2xl p-8 text-center bg-slate-50/50 transition cursor-pointer" onclick="document.getElementById('excel-file-input').click()">
+            <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleExcelUpload(event)" />
+            <div class="w-12 h-12 rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="file-up" class="w-6 h-6"></i>
+            </div>
+            <p class="font-semibold text-slate-800 text-sm">Klik untuk memilih file Excel (<span class="text-brand-600">HUPA.xlsx</span>)</p>
+            <p class="text-xs text-slate-500 mt-1">Di Google Sheets, klik <strong>File &gt; Download &gt; Microsoft Excel (.xlsx)</strong> lalu unggah di sini.</p>
+          </div>
+
+          <div class="bg-blue-50 p-4 rounded-xl border border-blue-100 text-xs text-slate-700 space-y-1.5">
+            <p class="font-semibold text-brand-800">Struktur Kolom yang Dibaca Otomatis:</p>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><strong>Tab <code>Database</code>:</strong> <code>NMKAB_DT</code>, <code>NMKEC_DTKS</code>, <code>NMDESA_DTKS</code> (Nama Perusahaan), <code>NAMA</code>, <code>NIK</code></li>
+              <li><strong>Tab <code>Data_pic</code>:</strong> <code>NAMA PERUSAHAAN</code>, <code>ALAMAT</code>, <code>JMLH KPM PENERIMA</code>, <code>Nama</code> (PIC), <code>No</code> (WhatsApp)</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Tab 2: Copy-Paste Tabular -->
+        <div id="import-panel-paste" class="hidden space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">A. Paste Data dari Sheet <code class="text-brand-600">Data_pic</code> (termasuk baris header):</label>
+            <textarea id="paste-pic-area" rows="4" placeholder="NAMA PERUSAHAAN	ALAMAT	JMLH KPM PENERIMA	Nama	No&#10;ABDI KARYA	JLN.ANGGREK	1	ABDI KARYA	82144901943" class="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">B. Paste Data dari Sheet <code class="text-brand-600">Database</code> (termasuk baris header):</label>
+            <textarea id="paste-db-area" rows="4" placeholder="NMKAB_DT	NMKEC_DTKS	NMDESA_DTKS	NAMA	NIK&#10;ENDE	KECAMATAN DI ENDE	BUMI JASA UTAMA	ADOLFUS YOSEPH MARI WUMBU	53081001039xxx" class="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl focus:ring-2 focus:ring-brand-600/20 focus:border-brand-600"></textarea>
+          </div>
+          <button onclick="processPastedData()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-2.5 rounded-xl text-sm transition cursor-pointer">
+            Proses Data yang Di-paste
+          </button>
+        </div>
+
+        <!-- Tab 3: Google Sheets via Apps Script -->
+        <div id="import-panel-google" class="hidden space-y-4">
+          <button onclick="loadGoogleSheetsData()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl text-sm transition cursor-pointer">
+            Muat Data dari Google Sheets
+          </button>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+        <button onclick="resetToSampleData()" class="text-xs font-semibold text-slate-600 hover:text-brand-600 inline-flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Kembalikan Data Contoh Bawaan
+        </button>
+        <button onclick="closeModal('modal-import')" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: PENGATURAN KOP SURAT & TEMPLATE PESAN WHATSAPP -->
+  <div id="modal-template" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="font-bold text-slate-800 flex items-center gap-2">
+          <i data-lucide="file-text" class="w-5 h-5 text-brand-600"></i>
+          Pengaturan Kop Surat PDF & Template Pesan WA
+        </h3>
+        <button onclick="closeModal('modal-template')" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Instansi / Kantor Penyalur</label>
+            <input type="text" id="cfg-org-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kode Kantor / Wilayah</label>
+            <input type="text" id="cfg-office-code" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Judul Surat PDF</label>
+            <input type="text" id="cfg-doc-title" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kota Surat</label>
+              <input type="text" id="cfg-city" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Surat</label>
+              <input type="date" id="cfg-letter-date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / Instruksi di dalam Surat PDF</label>
+          <textarea id="cfg-pdf-note" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">
+            Template Pesan WhatsApp ke PIC
+            <span class="font-normal text-slate-400 block mt-0.5">Variabel otomatis: <code>{PERUSAHAAN}</code>, <code>{PIC}</code>, <code>{JUMLAH}</code>, <code>{ALAMAT}</code></span>
+          </label>
+          <textarea id="cfg-wa-template" rows="5" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono"></textarea>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+        <button onclick="closeModal('modal-template')" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
+        <button onclick="saveTemplateSettings()" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer">Simpan Pengaturan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: EDIT DATA PIC & NOMOR WA -->
+  <div id="modal-edit-pic" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h3 class="font-bold text-slate-800 text-sm">Edit Kontak PIC Perusahaan</h3>
+        <button onclick="closeModal('modal-edit-pic')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Perusahaan</label>
+          <input type="text" id="edit-company-name" disabled class="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-slate-600 font-semibold text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat Perusahaan</label>
+          <input type="text" id="edit-company-address" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama PIC</label>
+          <input type="text" id="edit-pic-name" placeholder="Contoh: YUANITA" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp PIC (contoh: 82144901943 atau 0821...)</label>
+          <input type="text" id="edit-pic-wa" placeholder="82144901943" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono" />
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+        <button onclick="closeModal('modal-edit-pic')" class="px-3.5 py-2 bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer">Batal</button>
+        <button onclick="saveEditedPic()" class="px-4 py-2 bg-brand-600 text-white rounded-xl text-xs font-semibold cursor-pointer">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATA CONTOH BAWAAN (DARI SCREENSHOT GOOGLE SHEETS HUPA PENGGUNA)
+    // =========================================================================
+    const SAMPLE_PIC_DATA = [
+      { perusahaan: "BUMI JASA UTAMA", alamat: "ENDE", jmlKpm: 2, pic: "ADOLFUS YOSEPH", noWa: "81234567801" },
+      { perusahaan: "KSP KOPDIT PINTU AIR", alamat: "ENDE & NAGEKEO", jmlKpm: 4, pic: "MARIA AGUSTIN", noWa: "81234567802" },
+      { perusahaan: "MITRA USAHA FLORES", alamat: "ENDE", jmlKpm: 1, pic: "YOHANES AFANDY", noWa: "81234567803" },
+      { perusahaan: "SMAK SANTO AGUSTINUS", alamat: "NGADA", jmlKpm: 3, pic: "HENDRIKUS JAJA ANGI", noWa: "81234567804" },
+      { perusahaan: "SMKS SANJAYA BAJAWA", alamat: "BAJAWA, NGADA", jmlKpm: 3, pic: "YANUARIUS FRANSISKUS", noWa: "81234567805" },
+      { perusahaan: "KADER POSYANDU KABUPATEN NGADA", alamat: "KABUPATEN NGADA", jmlKpm: 14, pic: "MARIA LUSIA MARE", noWa: "81234567806" },
+      { perusahaan: "ABDI KARYA", alamat: "JLN.ANGGREK", jmlKpm: 1, pic: "ABDI KARYA", noWa: "82144901943" },
+      { perusahaan: "ABHERKA PANGAN MANDIRI", alamat: "JL. KH MUNIF DUSUN TELAGA NANGKA", jmlKpm: 2, pic: "", noWa: "" },
+      { perusahaan: "AGOGO GOLDEN GROUP CABANG ENDE", alamat: "JL. KELIMUTU ENDE", jmlKpm: 1, pic: "ING AGOGO", noWa: "81325447658" },
+      { perusahaan: "ALAM INSAN FORTUNA - UNIT ENDE", alamat: "JL. ADI SUCIPTO NO. 6 IPPI", jmlKpm: 2, pic: "FEBRIAYA NTI WANGGE", noWa: "81337440976" },
+      { perusahaan: "ALFA NUSA KONSTRUKSI", alamat: "JL SAM RATULANGI", jmlKpm: 1, pic: "LORENS LETA", noWa: "81246626257" },
+      { perusahaan: "ALVANI JAYA ABADI", alamat: "JL GATOT SUBROTO KM 03 - SPBU", jmlKpm: 14, pic: "KRISTINA Y INE IRENE", noWa: "81236988559" },
+      { perusahaan: "AMPERA", alamat: "KEKANDERE", jmlKpm: 2, pic: "MARKUS MEKA", noWa: "81339656770" },
+      { perusahaan: "ANEKA KARYA", alamat: "LANGAGEDHA", jmlKpm: 1, pic: "DAMINAUS LAJA", noWa: "81237800366" },
+      { perusahaan: "ANGGREK SENTOSA AGUNG", alamat: "JL SULTAN HASANUDIN", jmlKpm: 6, pic: "EISEN BECKET DININGRAT", noWa: "81330735530" },
+      { perusahaan: "APOLLO CAPSULE HOTEL", alamat: "JL DIPONEGORO NO 2", jmlKpm: 2, pic: "SUSILAWA TI", noWa: "8164805880" },
+      { perusahaan: "APOTEK ANGGREK FARMA", alamat: "JL. ANGGREK RT 001/RW 001 KELURAHAN PAUPIRE KECAMATAN ENDE", jmlKpm: 1, pic: "YOFEFA LILY LONDA", noWa: "85254895737" },
+      { perusahaan: "APOTEK RANI FARMA", alamat: "JL. MELATI KEL.PAUPIRE KEC. ENDE TENGAH", jmlKpm: 6, pic: "APOTIK RANI FARMA", noWa: "81337871979" },
+      { perusahaan: "BAWASLU KABUPATEN ENDE", alamat: "JL. BHAKTI NO. 5 KELURAHAN KOTA RAJA KECAMATAN ENDE UTARA", jmlKpm: 2, pic: "YUANITA", noWa: "81243521775" }
+    ];
+
+    const SAMPLE_DATABASE_ROWS = [
+      { kab: "ENDE", kec: "KECAMATAN DI ENDE", perusahaan: "BUMI JASA UTAMA", nama: "ADOLFUS YOSEPH MARI WUMBU", nik: "53081001039xxx" },
+      { kab: "ENDE", kec: "KECAMATAN DI ENDE", perusahaan: "BUMI JASA UTAMA", nama: "URBANUS SON RERA RANGO", nik: "53081029078xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "OBOR MAS KOPERASI KREDIT", nama: "MARIA CARNELIA BHOKI", nik: "53090655059xxx" },
+      { kab: "NAGEKEO", kec: "KECAMATAN DI NAGEKEO", perusahaan: "KSP KOPDIT PINTU AIR", nama: "MARIA AGUSTIN", nik: "53070458060xxx" },
+      { kab: "NAGEKEO", kec: "KECAMATAN DI NAGEKEO", perusahaan: "KSP KOPDIT PINTU AIR", nama: "HONORIUS GATO GIU", nik: "53160230099xxx" },
+      { kab: "ENDE", kec: "KECAMATAN DI ENDE", perusahaan: "KSP KOPDIT PINTU AIR", nama: "VINSENSIUS MITE", nik: "53081201077xxx" },
+      { kab: "ENDE", kec: "KECAMATAN DI ENDE", perusahaan: "KSP KOPDIT PINTU AIR", nama: "MARIA ARCHIANA VIANEY WITU", nik: "53160642080xxx" },
+      { kab: "ENDE", kec: "KECAMATAN DI ENDE", perusahaan: "MITRA USAHA FLORES", nama: "YOHANES AFANDY KARWAYU", nik: "53071506089xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "SMAK SANTO AGUSTINUS", nama: "HENDRIKUS JAJA ANGI", nik: "53090203089xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "SMAK SANTO AGUSTINUS", nama: "STEFANUS VINSENSIUS LOPEZ L", nik: "53090626129xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "SMAK SANTO AGUSTINUS", nama: "EMILIA TAI", nik: "53090663058xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "SMKS SANJAYA BAJAWA", nama: "YANUARIUS FRANSISKUS MEKA", nik: "53090615068xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "SMKS SANJAYA BAJAWA", nama: "STEFANUS NAWA SUGI", nik: "53090602096xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "SMKS SANJAYA BAJAWA", nama: "PAULINA MARTINI GHEME", nik: "53090661049xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "MARIA LUSIA MARE", nik: "53081257109xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "MARIA IMACULATA TOGO", nik: "53090267049xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "YASINTA EMIRENSIANA DHEY N", nik: "53090650098xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "MARIA MAGDALENA NANGO", nik: "53091671128xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "MARIA GORETI NGODHU", nik: "53091563028xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "MARIA FLORIDA NINU", nik: "53090250097xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "MARIA ERVIN MAGHO", nik: "53090250048xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "ETNILDIS YULITA NUA", nik: "53091249080xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "MARIA ANASTASIA DERO", nik: "53090261087xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "SOVIA ELA", nik: "53091668049xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "MARIA EFRIDA MOI", nik: "53091545107xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "MARIA GORETI ZAGHANG", nik: "53091470129xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "THERESIA WUA", nik: "53090255078xxx" },
+      { kab: "NGADA", kec: "KECAMATAN DI NGADA", perusahaan: "KADER POSYANDU KABUPATEN NGADA", nama: "ELISABET KONI WUNGA", nik: "53060559099xxx" },
+      { kab: "ENDE", kec: "ENDE TENGAH", perusahaan: "ABDI KARYA", nama: "YOHANES BOSKO", nik: "53080412058xxx" },
+      { kab: "ENDE", kec: "ENDE TENGAH", perusahaan: "AGOGO GOLDEN GROUP CABANG ENDE", nama: "ING AGOGO", nik: "53080445089xxx" },
+      { kab: "ENDE", kec: "ENDE TENGAH", perusahaan: "APOTEK RANI FARMA", nama: "RANI WULANDARI", nik: "53080461039xxx" },
+      { kab: "ENDE", kec: "ENDE TENGAH", perusahaan: "APOTEK RANI FARMA", nama: "MARIA GORETI", nik: "53080452078xxx" },
+      { kab: "ENDE", kec: "ENDE UTARA", perusahaan: "BAWASLU KABUPATEN ENDE", nama: "YUANITA", nik: "53080354099xxx" },
+      { kab: "ENDE", kec: "ENDE UTARA", perusahaan: "BAWASLU KABUPATEN ENDE", nama: "FRANSISKUS XAVERIUS", nik: "53080311028xxx" }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & CONFIGURATION
+    // =========================================================================
+    let state = {
+      companies: [],       // Merged data dari Data_pic + Database
+      selectedIndex: 0,
+      filterMode: 'all',
+      searchQuery: '',
+      selectedKabupaten: '',
+      selectedCompany: '',
+      dashboardSessionToken: new URLSearchParams(window.location.search).get('dashboardSessionToken') || '',
+      program: new URLSearchParams(window.location.search).get('program') || '',
+      sourceName: 'Data Program HUPA',
+      googleSheetsUrl: 'https://script.google.com/macros/s/AKfycbwH-xVg5N_OlaE7mXnZamLhKIHI8cV343BAYL6qKdpnAwmAjFih6HpsemWxK7-6NXwCTQ/exec',
+      config: {
+        orgName: 'TIM PENYALUR HUPA - WILAYAH ENDE / FLORES',
+        officeCode: 'HUPA',
+        docTitle: 'PEMBERITAHUAN & DAFTAR PENERIMA BANTUAN SUBSIDI UPAH (HUPA) TAHUN 2026',
+        city: 'Ende',
+        letterDate: '2026-12-16',
+        cityDate: 'Ende, 16 Desember 2026',
+        pdfNote: 'Mohon bantuan Bapak/Ibu PIC Perusahaan untuk menginformasikan kepada nama-nama pekerja/penerima di bawah ini agar segera melakukan pencairan HUPA dengan membawa KTP Asli dan Kartu Kepesertaan BPJS Ketenagakerjaan. Penyaluran akan berakhir ditanggal 22 Desember 2026. Terima kasih',
+        waTemplate: `Yth. Bapak/Ibu *{PIC}*\nPIC *{PERUSAHAAN}*\nAlamat: {ALAMAT}\n\nDengan hormat,\nBersama ini kami kirimkan file PDF *Daftar Penerima Bantuan Subsidi Upah (HUPA)* untuk *{PERUSAHAAN}* sebanyak *{JUMLAH} penerima*.\n\nMohon bantuannya untuk menginformasikan kepada para penerima sesuai daftar terlampir agar segera melakukan pencairan dengan membawa *KTP Asli*.\n\nPenyaluran akan berakhir ditanggal 22 Desember 2026.\n\nTerima kasih atas kerja samanya.\n_Admin Penyalur HUPA_`
+      }
+    };
+
+    // =========================================================================
+    // 3. DATA NORMALIZATION & MERGING ENGINE
+    // =========================================================================
+    function normalizeKey(str) {
+      return String(str || '')
+        .trim()
+        .toUpperCase()
+        .replace(/[^\w]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function compactNormalizeKey(str) {
+      return normalizeKey(str).replace(/\s/g, '');
+    }
+
+    function findMatchingCompanyKey(map, companyName) {
+      const exactKey = normalizeKey(companyName);
+      if (map.has(exactKey)) return exactKey;
+
+      const compactKey = compactNormalizeKey(companyName);
+      for (const key of map.keys()) {
+        if (compactNormalizeKey(key) === compactKey) return key;
+      }
+      return null;
+    }
+
+    function formatWaNumber(raw) {
+      if (!raw) return '';
+      let digits = String(raw).replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('0')) {
+        digits = '62' + digits.slice(1);
+      } else if (!digits.startsWith('62')) {
+        digits = '62' + digits;
+      }
+      return digits;
+    }
+
+    function formatWaDisplay(raw) {
+      const wa = formatWaNumber(raw);
+      if (!wa) return '-';
+      return '+' + wa;
+    }
+
+    function formatLetterDate(dateValue) {
+      if (!dateValue) return '';
+      const parts = String(dateValue).split('-');
+      if (parts.length !== 3) return dateValue;
+      const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      const day = String(parseInt(parts[2], 10));
+      const monthIndex = parseInt(parts[1], 10) - 1;
+      return `${day} ${monthNames[monthIndex] || ''} ${parts[0]}`;
+    }
+
+    function getCityDateText() {
+      const city = String(state.config.city || '').trim();
+      const dateText = formatLetterDate(state.config.letterDate);
+      if (!city && !dateText) return '';
+      return city && dateText ? `${city}, ${dateText}` : (city || dateText);
+    }
+
+    function buildMergedCompanies(picRows, dbRows) {
+      const map = new Map();
+
+      // 1. Masukkan semua perusahaan dari Data_pic
+      picRows.forEach(row => {
+        const nameRaw = String(row.perusahaan || '').trim();
+        if (!nameRaw) return;
+        const key = normalizeKey(nameRaw);
+        map.set(key, {
+          perusahaan: nameRaw,
+          alamat: String(row.alamat || '-').trim(),
+          jmlKpmSheet: parseInt(row.jmlKpm, 10) || 0,
+          pic: String(row.pic || '').trim(),
+          noWaRaw: String(row.noWa || '').trim(),
+          recipients: []
+        });
+      });
+
+      // 2. Cocokkan baris dari sheet Database berdasarkan NMDESA_DTKS == NAMA PERUSAHAAN
+      dbRows.forEach(rec => {
+        const compRaw = String(rec.perusahaan || '').trim();
+        if (!compRaw) return;
+        const key = findMatchingCompanyKey(map, compRaw) || normalizeKey(compRaw);
+
+        if (!map.has(key)) {
+          // Jika perusahaan ada di Database tapi belum tercatat di Data_pic
+          map.set(key, {
+            perusahaan: compRaw,
+            alamat: rec.kab ? `KAB. ${rec.kab}` : '-',
+            jmlKpmSheet: 0,
+            pic: '',
+            noWaRaw: '',
+            recipients: []
+          });
+        }
+
+        map.get(key).recipients.push({
+          kab: String(rec.kab || '-').trim(),
+          kec: String(rec.kec || '-').trim(),
+          nama: String(rec.nama || '-').trim(),
+          nik: String(rec.nik || '-').trim()
+        });
+      });
+
+      // Jumlah dan rincian hanya berasal dari baris db_wvi_01 yang STATUS_BAYAR-nya kosong.
+      return Array.from(map.values())
+        .map(item => ({ ...item, totalPenerima: item.recipients.length }))
+        .filter(item => item.recipients.length > 0);
+    }
+
+    // =========================================================================
+    // 4. UI RENDERING FUNCTIONS
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-800 text-white border-emerald-700',
+        warning: 'bg-amber-800 text-white border-amber-700',
+        error: 'bg-rose-800 text-white border-rose-700',
+        info: 'bg-slate-800 text-white border-slate-700'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    function updateStats() {
+      const totalComp = state.companies.length;
+      const totalRec = state.companies.reduce((acc, c) => acc + c.totalPenerima, 0);
+      const waReady = state.companies.filter(c => formatWaNumber(c.noWaRaw) !== '').length;
+      const waMissing = totalComp - waReady;
+
+      document.getElementById('stat-companies').textContent = totalComp.toLocaleString('id-ID');
+      document.getElementById('stat-recipients').textContent = totalRec.toLocaleString('id-ID');
+      document.getElementById('stat-wa-ready').textContent = waReady.toLocaleString('id-ID');
+      document.getElementById('stat-wa-missing').textContent = waMissing.toLocaleString('id-ID');
+      document.getElementById('data-source-badge').textContent = state.sourceName;
+    }
+
+    function getNoticeRecipients(comp) {
+      if (!state.selectedKabupaten) return comp.recipients;
+      return comp.recipients.filter(rec =>
+        normalizeKey(rec.kab) === normalizeKey(state.selectedKabupaten)
+      );
+    }
+
+    function getNoticeCompany(comp) {
+      const recipients = getNoticeRecipients(comp);
+      return { ...comp, recipients, totalPenerima: recipients.length };
+    }
+
+    function getFilteredCompanies() {
+      return state.companies
+        .map((comp, originalIdx) => ({ ...comp, originalIdx }))
+        .filter(comp => {
+          if (state.selectedKabupaten) {
+            const inKabupaten = comp.recipients.some(r =>
+              normalizeKey(r.kab) === normalizeKey(state.selectedKabupaten)
+            );
+            if (!inKabupaten) return false;
+          }
+          if (state.selectedCompany &&
+              normalizeKey(comp.perusahaan) !== normalizeKey(state.selectedCompany)) {
+            return false;
+          }
+          const hasWa = formatWaNumber(comp.noWaRaw) !== '';
+          if (state.filterMode === 'has_wa' && !hasWa) return false;
+          if (state.filterMode === 'no_wa' && hasWa) return false;
+          const recipients = getNoticeRecipients(comp);
+          if (state.filterMode === 'has_detail' && recipients.length === 0) return false;
+
+          if (state.searchQuery) {
+            const q = state.searchQuery.toLowerCase();
+            const matchComp = comp.perusahaan.toLowerCase().includes(q);
+            const matchPic = comp.pic.toLowerCase().includes(q);
+            const matchAddr = comp.alamat.toLowerCase().includes(q);
+            const matchRec = recipients.some(r => r.nama.toLowerCase().includes(q) || r.kab.toLowerCase().includes(q));
+            return matchComp || matchPic || matchAddr || matchRec;
+          }
+          return true;
+        });
+    }
+
+    function syncSuratFilterOptions() {
+      const kabupatenSelect = document.getElementById('surat-kabupaten-filter');
+      const companySelect = document.getElementById('surat-company-filter');
+      const kabupatenValues = Array.from(new Set(
+        state.companies.flatMap(comp => comp.recipients.map(rec => String(rec.kab || '').trim()).filter(Boolean))
+      )).sort((a, b) => a.localeCompare(b, 'id'));
+      if (state.selectedKabupaten &&
+          !kabupatenValues.some(kab => normalizeKey(kab) === normalizeKey(state.selectedKabupaten))) {
+        state.selectedKabupaten = '';
+      }
+      kabupatenSelect.replaceChildren(new Option('Semua Kabupaten', ''));
+      kabupatenValues.forEach(kab => kabupatenSelect.add(new Option(kab, kab)));
+      kabupatenSelect.value = state.selectedKabupaten;
+
+      const availableCompanies = state.companies.filter(comp =>
+        !state.selectedKabupaten || comp.recipients.some(rec =>
+          normalizeKey(rec.kab) === normalizeKey(state.selectedKabupaten)
+        )
+      );
+      if (state.selectedCompany &&
+          !availableCompanies.some(comp => normalizeKey(comp.perusahaan) === normalizeKey(state.selectedCompany))) {
+        state.selectedCompany = '';
+      }
+      companySelect.replaceChildren(new Option('Semua Perusahaan', ''));
+      availableCompanies.forEach(comp => companySelect.add(new Option(comp.perusahaan, comp.perusahaan)));
+      companySelect.value = state.selectedCompany;
+    }
+
+    function onSuratKabupatenChange() {
+      state.selectedKabupaten = document.getElementById('surat-kabupaten-filter').value;
+      state.selectedCompany = '';
+      syncSuratFilterOptions();
+      const filtered = getFilteredCompanies();
+      state.selectedIndex = filtered.length ? filtered[0].originalIdx : -1;
+      renderCompanyList();
+      renderPreview();
+    }
+
+    function onSuratCompanyChange() {
+      state.selectedCompany = document.getElementById('surat-company-filter').value;
+      const filtered = getFilteredCompanies();
+      state.selectedIndex = filtered.length ? filtered[0].originalIdx : -1;
+      renderCompanyList();
+      renderPreview();
+    }
+
+    function renderCompanyList() {
+      syncSuratFilterOptions();
+      const listEl = document.getElementById('company-list');
+      const filtered = getFilteredCompanies();
+      const previousSelectedIndex = state.selectedIndex;
+
+      if (filtered.length === 0) {
+        state.selectedIndex = -1;
+        listEl.innerHTML = `
+          <div class="p-8 text-center text-slate-400 text-sm">
+            <p class="font-medium text-slate-600 mb-1">Tidak ada data perusahaan yang cocok</p>
+            <p class="text-xs">Coba ubah kata kunci pencarian atau filter status.</p>
+          </div>
+        `;
+        if (previousSelectedIndex !== -1) renderPreview();
+        return;
+      }
+
+      if (!filtered.some(comp => comp.originalIdx === state.selectedIndex)) {
+        state.selectedIndex = filtered[0].originalIdx;
+      }
+
+      listEl.innerHTML = filtered.map(comp => {
+        const isSelected = comp.originalIdx === state.selectedIndex;
+        const recipients = getNoticeRecipients(comp);
+        const waFormatted = formatWaDisplay(comp.noWaRaw);
+        const hasWa = waFormatted !== '-';
+
+        return `
+          <div onclick="selectCompany(${comp.originalIdx})" 
+            class="p-3.5 sm:p-4 cursor-pointer transition flex items-start justify-between gap-3 ${isSelected ? 'bg-blue-50/90 border-l-4 border-brand-600' : 'hover:bg-slate-50 border-l-4 border-transparent'}">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 mb-1">
+                <h4 class="font-bold text-xs sm:text-sm text-slate-800 truncate">${comp.perusahaan}</h4>
+              </div>
+              <p class="text-[11px] text-slate-500 truncate mb-2">${comp.alamat || '-'}</p>
+              
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold bg-indigo-50 text-indigo-700">
+                  ${recipients.length} KPM
+                </span>
+                ${recipients.length > 0 
+                  ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-blue-100/70 text-brand-800">${recipients.length} Rincian NIK</span>`
+                  : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-500">Rekap KPM</span>`
+                }
+                ${hasWa 
+                  ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-emerald-50 text-emerald-700">WA: ${waFormatted}</span>`
+                  : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-amber-50 text-amber-700">No. WA Kosong</span>`
+                }
+              </div>
+            </div>
+            <div class="shrink-0 self-center text-slate-400">
+              <i data-lucide="chevron-right" class="w-4 h-4 ${isSelected ? 'text-brand-600' : ''}"></i>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+      if (previousSelectedIndex !== state.selectedIndex) renderPreview();
+    }
+
+    function renderPreview() {
+      const sourceCompany = state.companies[state.selectedIndex];
+      const comp = sourceCompany ? getNoticeCompany(sourceCompany) : null;
+      const sheetEl = document.getElementById('pdf-preview-sheet');
+      const titleEl = document.getElementById('preview-company-title');
+      const barPicEl = document.getElementById('bar-pic-name');
+      const barWaEl = document.getElementById('bar-pic-wa');
+
+      if (!comp) {
+        titleEl.textContent = 'Belum ada data';
+        sheetEl.innerHTML = `<div class="text-center text-slate-400 my-auto">Silakan import data Excel atau pilih perusahaan.</div>`;
+        return;
+      }
+
+      titleEl.textContent = comp.perusahaan;
+      barPicEl.textContent = comp.pic || '(Belum diisi)';
+      barWaEl.textContent = formatWaDisplay(comp.noWaRaw);
+
+      // Tabel rincian penerima
+      let tableHtml = '';
+      if (comp.recipients.length > 0) {
+        const rowsHtml = comp.recipients.map((r, i) => `
+          <tr class="border-b border-slate-200 ${i % 2 === 1 ? 'bg-slate-50/70' : ''}">
+            <td class="py-1.5 px-2 text-center">${i + 1}</td>
+            <td class="py-1.5 px-2 font-medium">${r.nama}</td>
+            <td class="py-1.5 px-2 font-mono text-[12px] font-semibold">${r.nik}</td>
+            <td class="py-1.5 px-2">${r.kab}</td>
+            <td class="py-1.5 px-2">${r.kec}</td>
+          </tr>
+        `).join('');
+
+        tableHtml = `
+          <table class="w-full text-[11px] border-collapse border border-slate-300 mt-3">
+            <thead>
+              <tr class="bg-brand-800 text-white text-left">
+                <th class="py-2 px-2 text-center w-8">No</th>
+                <th class="py-2 px-2">Nama Penerima HUPA</th>
+                <th class="py-2 px-2">NIK</th>
+                <th class="py-2 px-2">Kabupaten</th>
+                <th class="py-2 px-2">Kecamatan</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+      } else {
+        tableHtml = `
+          <div class="mt-4 p-4 border border-dashed border-slate-300 rounded-lg bg-slate-50 text-xs text-slate-600">
+            <p class="font-semibold text-slate-800 mb-1">Rekapitulasi Jumlah Penerima HUPA:</p>
+            <p>Berdasarkan data rekap <strong>Data_pic</strong>, perusahaan <strong>${comp.perusahaan}</strong> memiliki alokasi sebanyak <strong>${comp.totalPenerima} KPM Penerima</strong>. (Detail nama per individu belum ditemukan pada tab <code>Database</code>).</p>
+          </div>
+        `;
+      }
+
+      sheetEl.innerHTML = `
+        <div>
+          <!-- Kop Surat -->
+          <div class="border-b-2 border-slate-800 pb-3 mb-4 relative flex items-center justify-center">
+            <div class="absolute left-0 flex items-center">
+              <img src="PosIND_Main%20Color.png" alt="Logo Pos Indonesia" class="h-14 w-auto object-contain" />
+            </div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 mt-0.5 text-center max-w-[70%]">${state.config.docTitle}</h2>
+          </div>
+
+          <!-- Identitas Perusahaan & PIC -->
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-xs space-y-1.5 mb-4">
+            <div class="grid grid-cols-3 gap-2">
+              <span class="text-slate-500 font-medium">Nama Perusahaan / Instansi</span>
+              <span class="col-span-2 font-bold text-slate-900">: ${comp.perusahaan}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <span class="text-slate-500 font-medium">Alamat</span>
+              <span class="col-span-2 text-slate-800">: ${comp.alamat || '-'}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <span class="text-slate-500 font-medium">Nama PIC</span>
+              <span class="col-span-2 font-semibold text-slate-800">: ${comp.pic || '-'}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <span class="text-slate-500 font-medium">No. HP / WhatsApp PIC</span>
+              <span class="col-span-2 font-mono text-slate-800">: ${formatWaDisplay(comp.noWaRaw)}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <span class="text-slate-500 font-medium">Jumlah Penerima HUPA</span>
+              <span class="col-span-2 font-bold text-brand-700">: ${comp.totalPenerima} Orang / KPM</span>
+            </div>
+          </div>
+
+          <!-- Pengantar -->
+          <p class="text-xs text-slate-700 leading-relaxed mb-2">
+            ${state.config.pdfNote}
+          </p>
+
+          <!-- Tabel Daftar Penerima -->
+          ${tableHtml}
+        </div>
+
+        <!-- Footer Tanda Tangan -->
+        <div class="mt-8 pt-4 flex justify-end text-xs">
+          <div class="text-center w-56">
+            <p class="text-slate-700">${getCityDateText()}</p>
+            <p class="font-semibold text-slate-800 mt-0.5">SATGAS Penyalur HUPA</p>
+            <p class="font-semibold text-slate-800">Kantor Pos Ende 86300</p>
+            <div class="h-14 mx-8 border-b-2 border-dotted border-slate-400"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectCompany(idx) {
+      state.selectedIndex = idx;
+      state.selectedCompany = state.companies[idx] ? state.companies[idx].perusahaan : '';
+      syncSuratFilterOptions();
+      renderCompanyList();
+      renderPreview();
+    }
+
+    function setFilter(mode) {
+      state.filterMode = mode;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('bg-brand-600', 'text-white', 'font-semibold');
+        btn.classList.add('bg-slate-100', 'text-slate-600', 'font-medium');
+      });
+      const activeBtn = document.getElementById(`filter-${mode}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('bg-slate-100', 'text-slate-600', 'font-medium');
+        activeBtn.classList.add('bg-brand-600', 'text-white', 'font-semibold');
+      }
+      renderCompanyList();
+    }
+
+    // =========================================================================
+    // 5. PDF GENERATOR (jsPDF + AutoTable)
+    // =========================================================================
+    async function loadPosindLogoDataUrl() {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          canvas.getContext('2d').drawImage(image, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        image.onerror = () => reject(new Error('Logo PosIND tidak dapat dimuat'));
+        image.src = 'PosIND_Main%20Color.png';
+      });
+    }
+
+    async function createPdfDocForCompany(comp) {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+      // Kop Surat
+      try {
+        const logoDataUrl = await loadPosindLogoDataUrl();
+        doc.addImage(logoDataUrl, 'PNG', 14, 8, 24, 21);
+      } catch (error) {
+        console.warn(error.message);
+      }
+
+      doc.setFontSize(11);
+      doc.setTextColor(15, 23, 42);
+      doc.setFont('helvetica', 'bold');
+      const titleLines = doc.splitTextToSize(state.config.docTitle, 142);
+      doc.text(titleLines, 123, 17, { align: 'center' });
+
+      // Garis Pemisah Kop
+      const headerBottomY = Math.max(34, 17 + (titleLines.length * 5) + 6);
+      doc.setDrawColor(30, 41, 59);
+      doc.setLineWidth(0.6);
+      doc.line(14, headerBottomY, 196, headerBottomY);
+
+      // Kotak Info Perusahaan
+      const boxY = headerBottomY + 5;
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(14, boxY, 182, 34, 2, 2, 'FD');
+
+      doc.setFontSize(9);
+      const infoRows = [
+        ['Nama Perusahaan', `: ${comp.perusahaan}`, true],
+        ['Alamat', `: ${comp.alamat || '-'}`, false],
+        ['Nama PIC', `: ${comp.pic || '-'}`, false],
+        ['No. HP / WhatsApp', `: ${formatWaDisplay(comp.noWaRaw)}`, false],
+        ['Jumlah Penerima', `: ${comp.totalPenerima} Orang / KPM`, true]
+      ];
+
+      let curY = boxY + 6.5;
+      infoRows.forEach(([label, val, isBold]) => {
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(100, 116, 139);
+        doc.text(label, 18, curY);
+
+        doc.setFont('helvetica', isBold ? 'bold' : 'normal');
+        doc.setTextColor(15, 23, 42);
+        const valTrunc = doc.splitTextToSize(val, 132)[0];
+        doc.text(valTrunc, 58, curY);
+        curY += 5.5;
+      });
+
+      // Kalimat Pengantar
+      const noteY = boxY + 41;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(51, 65, 85);
+      const noteLines = doc.splitTextToSize(state.config.pdfNote, 182);
+      doc.text(noteLines, 14, noteY);
+
+      let afterTableY = noteY + (noteLines.length * 4.5) + 4;
+
+      if (comp.recipients.length > 0) {
+        const bodyRows = comp.recipients.map((r, idx) => [
+          idx + 1,
+          r.nama,
+          r.nik,
+          r.kab,
+          r.kec
+        ]);
+
+        doc.autoTable({
+          startY: afterTableY,
+          head: [['No', 'Nama Penerima HUPA', 'NIK', 'Kabupaten', 'Kecamatan']],
+          body: bodyRows,
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize: 8.5,
+            cellPadding: 2.2,
+            textColor: [30, 41, 59],
+            lineColor: [203, 213, 225],
+            lineWidth: 0.2
+          },
+          headStyles: {
+            fillColor: [30, 64, 175],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold'
+          },
+          alternateRowStyles: {
+            fillColor: [248, 250, 252]
+          },
+          columnStyles: {
+            0: { halign: 'center', cellWidth: 10 },
+            2: { cellWidth: 34, fontSize: 9.5, fontStyle: 'bold', halign: 'left' },
+            3: { cellWidth: 28 },
+            4: { cellWidth: 42 }
+          },
+          margin: { left: 14, right: 14 }
+        });
+
+        afterTableY = doc.lastAutoTable.finalY + 12;
+      } else {
+        doc.setFillColor(254, 252, 232);
+        doc.setDrawColor(253, 224, 71);
+        doc.roundedRect(14, afterTableY, 182, 16, 2, 2, 'FD');
+        doc.setFontSize(8.5);
+        doc.setTextColor(113, 63, 18);
+        doc.text(
+          `Rekapitulasi Alokasi: ${comp.totalPenerima} KPM Penerima HUPA (Detail individu menyusul pada lampiran Database).`,
+          18,
+          afterTableY + 9.5
+        );
+        afterTableY += 26;
+      }
+
+      // Blok tanda tangan tetap ditempatkan di bagian bawah halaman A4.
+      if (afterTableY > 235) {
+        doc.addPage();
+      }
+      const signatureY = doc.internal.pageSize.getHeight() - 42;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(30, 41, 59);
+      doc.text(getCityDateText(), 162, signatureY, { align: 'center' });
+      doc.setFont('helvetica', 'bold');
+      doc.text('SATGAS Penyalur HUPA', 162, signatureY + 5, { align: 'center' });
+      doc.text('Kantor Pos Ende 86300', 162, signatureY + 10, { align: 'center' });
+      doc.setDrawColor(100, 116, 139);
+      doc.setLineWidth(0.25);
+      doc.line(135, signatureY + 23, 189, signatureY + 23);
+
+      return doc;
+    }
+
+    function sanitizeFilename(name) {
+      return String(name || 'Dokumen')
+        .replace(/[^a-zA-Z0-9_\- ]/g, '')
+        .trim()
+        .replace(/\s+/g, '_');
+    }
+
+    async function downloadCurrentPDF() {
+      const sourceCompany = state.companies[state.selectedIndex];
+      const comp = sourceCompany ? getNoticeCompany(sourceCompany) : null;
+      if (!comp) return;
+      try {
+        const doc = await createPdfDocForCompany(comp);
+        const filename = `HUPA86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+        doc.save(filename);
+        showToast(`PDF berhasil diunduh: ${filename}`, 'success');
+        return filename;
+      } catch (error) {
+        console.error('Gagal membuat PDF:', error);
+        showToast('Gagal membuat PDF. Silakan muat ulang halaman lalu coba lagi.', 'error');
+        return null;
+      }
+    }
+
+    async function downloadAllZip() {
+      const companies = state.companies.filter(comp =>
+        !state.selectedKabupaten || getNoticeRecipients(comp).length > 0
+      ).map(getNoticeCompany);
+      if (companies.length === 0) return;
+      const btn = document.getElementById('btn-batch-zip');
+      const oldHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-pulse">Memproses ${companies.length} PDF...</span>`;
+
+      try {
+        const zip = new JSZip();
+        for (let index = 0; index < companies.length; index++) {
+          const comp = companies[index];
+          const doc = await createPdfDocForCompany(comp);
+          const pdfBlob = doc.output('blob');
+          const safeName = `${String(index + 1).padStart(3, '0')}_HUPA86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+          zip.file(safeName, pdfBlob);
+        }
+
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Semua_PDF_HUPA86300_${new Date().toISOString().slice(0, 10)}.zip`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`Berhasil mengunduh ${companies.length} PDF dalam file ZIP!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal membuat file ZIP.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+      }
+    }
+
+    // =========================================================================
+    // 6. WHATSAPP SENDER & WEB SHARE API
+    // =========================================================================
+    function buildWaMessage(comp) {
+      return state.config.waTemplate
+        .replace(/\{PERUSAHAAN\}/g, comp.perusahaan)
+        .replace(/\{PIC\}/g, comp.pic || 'Bapak/Ibu PIC')
+        .replace(/\{JUMLAH\}/g, comp.totalPenerima)
+        .replace(/\{ALAMAT\}/g, comp.alamat || '-');
+    }
+
+    async function downloadAndSendWA() {
+      const sourceCompany = state.companies[state.selectedIndex];
+      const comp = sourceCompany ? getNoticeCompany(sourceCompany) : null;
+      if (!comp) return;
+
+      const waNumber = formatWaNumber(comp.noWaRaw);
+      if (!waNumber) {
+        showToast('Nomor WhatsApp PIC belum tersedia. Silakan isi nomor WA terlebih dahulu.', 'warning');
+        openEditPicModal();
+        return;
+      }
+
+      // 1. Unduh file PDF ke perangkat pengguna terlebih dahulu
+      const filename = await downloadCurrentPDF();
+      if (!filename) return;
+
+      // 2. Siapkan link WhatsApp dengan teks pesan otomatis
+      const message = buildWaMessage(comp);
+      const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(message)}`;
+
+      // 3. Buka WhatsApp setelah jeda singkat agar proses download berjalan mulus
+      setTimeout(() => {
+        window.open(waUrl, '_blank', 'noopener,noreferrer');
+        showToast(`WhatsApp PIC dibuka. Silakan lampirkan file ${filename} yang baru terunduh.`, 'info');
+      }, 600);
+    }
+
+    async function sharePDFNative() {
+      const sourceCompany = state.companies[state.selectedIndex];
+      const comp = sourceCompany ? getNoticeCompany(sourceCompany) : null;
+      if (!comp) return;
+
+      const doc = await createPdfDocForCompany(comp);
+      const filename = `HUPA86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+      const pdfBlob = doc.output('blob');
+      const file = new File([pdfBlob], filename, { type: 'application/pdf' });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: `HUPA - ${comp.perusahaan}`,
+            text: buildWaMessage(comp),
+            files: [file]
+          });
+        } catch (err) {
+          if (err.name !== 'AbortError') {
+            showToast('Gagal membuka menu berbagi perangkat.', 'error');
+          }
+        }
+      } else {
+        showToast('Browser desktop ini belum mendukung lampiran file langsung via Share API. Gunakan tombol "Unduh PDF & Kirim WA".', 'info');
+      }
+    }
+
+    // =========================================================================
+    // 7. IMPORT EXCEL (.XLSX) & PASTE GOOGLE SHEETS
+    // =========================================================================
+    function findColumnValue(rowObj, candidateKeys) {
+      const keys = Object.keys(rowObj);
+      for (const cand of candidateKeys) {
+        const found = keys.find(k => k.trim().toUpperCase() === cand.toUpperCase());
+        if (found !== undefined && rowObj[found] !== undefined && rowObj[found] !== null) {
+          return rowObj[found];
+        }
+      }
+      return '';
+    }
+
+    function parseSheetRowsToPic(jsonRows) {
+      return jsonRows
+        .map(row => ({
+          perusahaan: findColumnValue(row, ['NAMA PERUSAHAAN', 'PERUSAHAAN', 'NMDESA_DTKS']),
+          alamat: findColumnValue(row, ['ALAMAT', 'ADDRESS']),
+          jmlKpm: findColumnValue(row, ['JMLH KPM PENERIMA', 'JUMLAH KPM', 'JUMLAH', 'JMLH']),
+          pic: findColumnValue(row, ['NAMA', 'PIC', 'NAMA PIC']),
+          noWa: findColumnValue(row, ['NO', 'NO WA', 'WHATSAPP', 'NO HP', 'HP', 'TELEPON'])
+        }))
+        .filter(r => String(r.perusahaan || '').trim() !== '');
+    }
+
+    function parseSheetRowsToDb(jsonRows) {
+      return jsonRows
+        .map(row => ({
+          kab: findColumnValue(row, ['NMKAB_DT', 'KABUPATEN', 'KAB']),
+          kec: findColumnValue(row, ['NMKEC_DTKS', 'KECAMATAN', 'KEC']),
+          perusahaan: findColumnValue(row, ['NMDESA_DTKS', 'NAMA PERUSAHAAN', 'PERUSAHAAN']),
+          nama: findColumnValue(row, ['NAMA', 'NAMA PENERIMA']),
+          nik: findColumnValue(row, ['NIK', 'NO KTP']),
+          statusBayar: findColumnValue(row, ['STATUS_BAYAR'])
+        }))
+        .filter(r => String(r.perusahaan || '').trim() !== '' &&
+          String(r.nama || '').trim() !== '' &&
+          (!Object.prototype.hasOwnProperty.call(r, 'statusBayar') || String(r.statusBayar || '').trim() === ''));
+    }
+
+    function handleExcelUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+
+          // Cari nama sheet Database & Data_pic (case-insensitive)
+          const sheetNames = workbook.SheetNames;
+          const dbSheetName = sheetNames.find(s => s.toLowerCase().includes('database')) || sheetNames[0];
+          const picSheetName = sheetNames.find(s => s.toLowerCase().includes('pic')) || sheetNames[1];
+
+          let dbRows = [];
+          let picRows = [];
+
+          if (dbSheetName) {
+            // Coba deteksi baris header otomatis (karena di gambar user header ada di baris ke-2 atau ke-3)
+            const rawDb = XLSX.utils.sheet_to_json(workbook.Sheets[dbSheetName], { defval: '' });
+            const rawDbMatrix = XLSX.utils.sheet_to_json(workbook.Sheets[dbSheetName], { header: 1, defval: '' });
+            const headerRowIdxDb = rawDbMatrix.findIndex(r => r.some(cell => String(cell).toUpperCase().includes('NMDESA_DTKS') || String(cell).toUpperCase() === 'NIK'));
+            
+            const cleanDbJson = headerRowIdxDb >= 0 
+              ? XLSX.utils.sheet_to_json(workbook.Sheets[dbSheetName], { range: headerRowIdxDb, defval: '' })
+              : rawDb;
+            dbRows = parseSheetRowsToDb(cleanDbJson);
+          }
+
+          if (picSheetName) {
+            const rawPicMatrix = XLSX.utils.sheet_to_json(workbook.Sheets[picSheetName], { header: 1, defval: '' });
+            const headerRowIdxPic = rawPicMatrix.findIndex(r => r.some(cell => String(cell).toUpperCase().includes('NAMA PERUSAHAAN')));
+            
+            const cleanPicJson = headerRowIdxPic >= 0
+              ? XLSX.utils.sheet_to_json(workbook.Sheets[picSheetName], { range: headerRowIdxPic, defval: '' })
+              : XLSX.utils.sheet_to_json(workbook.Sheets[picSheetName], { defval: '' });
+            picRows = parseSheetRowsToPic(cleanPicJson);
+          }
+
+          if (picRows.length === 0 && dbRows.length === 0) {
+            showToast('Tidak ditemukan kolom yang sesuai pada file Excel tersebut.', 'error');
+            return;
+          }
+
+          state.companies = buildMergedCompanies(picRows, dbRows);
+          state.selectedIndex = 0;
+          state.sourceName = file.name;
+          updateStats();
+          renderCompanyList();
+          renderPreview();
+          closeModal('modal-import');
+          showToast(`Berhasil memuat ${state.companies.length} perusahaan dari ${file.name}!`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Terjadi kesalahan saat membaca file Excel.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      event.target.value = '';
+    }
+
+    function tsvToObjects(tsvText) {
+      const lines = tsvText.trim().split(/\r?\n/).filter(l => l.trim() !== '');
+      if (lines.length < 2) return [];
+      const headers = lines[0].split('\t').map(h => h.trim());
+      return lines.slice(1).map(line => {
+        const cols = line.split('\t');
+        const obj = {};
+        headers.forEach((h, idx) => {
+          obj[h] = (cols[idx] || '').trim();
+        });
+        return obj;
+      });
+    }
+
+    function processPastedData() {
+      const picText = document.getElementById('paste-pic-area').value;
+      const dbText = document.getElementById('paste-db-area').value;
+
+      const picRows = parseSheetRowsToPic(tsvToObjects(picText));
+      const dbRows = parseSheetRowsToDb(tsvToObjects(dbText));
+
+      if (picRows.length === 0 && dbRows.length === 0) {
+        showToast('Data paste kosong atau format header tidak terbaca. Pastikan menyertakan baris judul kolom.', 'warning');
+        return;
+      }
+
+      state.companies = buildMergedCompanies(picRows, dbRows);
+      state.selectedIndex = 0;
+      state.sourceName = 'Hasil Paste Google Sheets';
+      updateStats();
+      renderCompanyList();
+      renderPreview();
+      closeModal('modal-import');
+      showToast(`Berhasil memproses ${state.companies.length} perusahaan!`, 'success');
+    }
+
+    function resetToSampleData() {
+      state.companies = buildMergedCompanies(SAMPLE_PIC_DATA, SAMPLE_DATABASE_ROWS);
+      state.selectedIndex = 0;
+      state.sourceName = 'Data Program HUPA';
+      updateStats();
+      renderCompanyList();
+      renderPreview();
+      closeModal('modal-import');
+      showToast('Data dikembalikan ke sampel bawaan HUPA.', 'info');
+    }
+
+    // =========================================================================
+    // 8. MODAL CONTROLS & SETTINGS
+    // =========================================================================
+    function openModal(id) {
+      if (id === 'modal-template') {
+        document.getElementById('cfg-org-name').value = state.config.orgName;
+        document.getElementById('cfg-office-code').value = state.config.officeCode;
+        document.getElementById('cfg-doc-title').value = state.config.docTitle;
+        document.getElementById('cfg-city').value = state.config.city || '';
+        document.getElementById('cfg-letter-date').value = state.config.letterDate || '';
+        document.getElementById('cfg-pdf-note').value = state.config.pdfNote;
+        document.getElementById('cfg-wa-template').value = state.config.waTemplate;
+      }
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function switchImportTab(tab) {
+      const isExcel = tab === 'excel';
+      const isGoogle = tab === 'google';
+      document.getElementById('import-panel-excel').classList.toggle('hidden', !isExcel);
+      document.getElementById('import-panel-paste').classList.toggle('hidden', tab !== 'paste');
+      document.getElementById('import-panel-google').classList.toggle('hidden', !isGoogle);
+
+      document.getElementById('tab-btn-excel').className = isExcel
+        ? 'import-tab-btn py-3 px-4 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 cursor-pointer'
+        : 'import-tab-btn py-3 px-4 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer';
+      document.getElementById('tab-btn-paste').className = tab === 'paste'
+        ? 'import-tab-btn py-3 px-4 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 cursor-pointer'
+        : 'import-tab-btn py-3 px-4 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer';
+      document.getElementById('tab-btn-google').className = isGoogle
+        ? 'import-tab-btn py-3 px-4 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 cursor-pointer'
+        : 'import-tab-btn py-3 px-4 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer';
+    }
+
+    function saveTemplateSettings() {
+      state.config.orgName = document.getElementById('cfg-org-name').value.trim() || state.config.orgName;
+      state.config.officeCode = document.getElementById('cfg-office-code').value.trim() || state.config.officeCode;
+      state.config.docTitle = document.getElementById('cfg-doc-title').value.trim() || state.config.docTitle;
+      state.config.city = document.getElementById('cfg-city').value.trim() || state.config.city;
+      state.config.letterDate = document.getElementById('cfg-letter-date').value || state.config.letterDate;
+      state.config.cityDate = getCityDateText();
+      state.config.pdfNote = document.getElementById('cfg-pdf-note').value.trim() || state.config.pdfNote;
+      state.config.waTemplate = document.getElementById('cfg-wa-template').value.trim() || state.config.waTemplate;
+
+      renderPreview();
+      closeModal('modal-template');
+      showToast('Pengaturan kop surat & template WhatsApp disimpan.', 'success');
+    }
+
+    function openEditPicModal() {
+      const comp = state.companies[state.selectedIndex];
+      if (!comp) return;
+      document.getElementById('edit-company-name').value = comp.perusahaan;
+      document.getElementById('edit-company-address').value = comp.alamat;
+      document.getElementById('edit-pic-name').value = comp.pic;
+      document.getElementById('edit-pic-wa').value = comp.noWaRaw;
+      openModal('modal-edit-pic');
+    }
+
+    function saveEditedPic() {
+      const comp = state.companies[state.selectedIndex];
+      if (!comp) return;
+      comp.alamat = document.getElementById('edit-company-address').value.trim();
+      comp.pic = document.getElementById('edit-pic-name').value.trim();
+      comp.noWaRaw = document.getElementById('edit-pic-wa').value.trim();
+
+      savePicToGoogleSheets(comp);
+      updateStats();
+      renderCompanyList();
+      renderPreview();
+      closeModal('modal-edit-pic');
+      showToast('Data PIC & nomor WhatsApp berhasil diperbarui.', 'success');
+    }
+
+    // =========================================================================
+    // 9. INITIALIZATION
+    // =========================================================================
+    function openGoogleSheetsImport() {
+      loadGoogleSheetsData();
+    }
+
+    async function loadGoogleSheetsData() {
+      if (!state.googleSheetsUrl) return;
+      if (!state.dashboardSessionToken || !state.program) {
+        showToast('Silakan buka Surat Pemberitahuan dari dashboard setelah memilih program dan login.', 'warning');
+        return;
+      }
+      showToast('Memuat data dari Google Sheets...', 'info');
+      try {
+        const response = await fetch(state.googleSheetsUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'suratGetData',
+            dashboardSessionToken: state.dashboardSessionToken,
+            program: state.program
+          })
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const payload = await response.json();
+        if (payload.status !== 'success') throw new Error(payload.message || 'Respons Apps Script tidak valid');
+
+        const picRows = payload.picRows.map(row => ({
+          perusahaan: row.perusahaan,
+          alamat: row.alamat,
+          jmlKpm: row.jmlKpm,
+          pic: row.pic,
+          noWa: row.noWa
+        }));
+        const dbRows = payload.dbRows.map(row => ({
+          kab: row.kab,
+          kec: row.kec,
+          perusahaan: row.perusahaan,
+          nama: row.nama,
+          nik: row.nik
+        }));
+
+        state.companies = buildMergedCompanies(picRows, dbRows);
+        state.selectedIndex = 0;
+        state.sourceName = 'Google Sheets';
+        updateStats();
+        renderCompanyList();
+        renderPreview();
+        closeModal('modal-import');
+        showToast(`Berhasil memuat ${state.companies.length} perusahaan dari Google Sheets.`, 'success');
+      } catch (error) {
+        console.error(error);
+        showToast(`Gagal memuat data: ${error.message || 'Periksa URL, akses akun, dan nama tab.'}`, 'error');
+      }
+    }
+
+    async function savePicToGoogleSheets(comp) {
+      if (!state.googleSheetsUrl) return;
+      if (!state.dashboardSessionToken) {
+        showToast('Sesi dashboard tidak ditemukan. Login kembali untuk menyimpan perubahan PIC.', 'error');
+        return;
+      }
+      try {
+        await fetch(state.googleSheetsUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'savePic',
+            dashboardSessionToken: state.dashboardSessionToken,
+            perusahaan: comp.perusahaan,
+            alamat: comp.alamat,
+            pic: comp.pic,
+            noWa: comp.noWaRaw
+          })
+        });
+        showToast('Perubahan dikirim ke Google Sheets.', 'success');
+      } catch (error) {
+        console.error(error);
+        showToast('Perubahan belum berhasil dikirim ke Google Sheets.', 'error');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('search-input').addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderCompanyList();
+      });
+
+      // Muat data contoh bawaan saat pertama kali dibuka
+      state.companies = buildMergedCompanies(SAMPLE_PIC_DATA, SAMPLE_DATABASE_ROWS);
+      updateStats();
+      renderCompanyList();
+      renderPreview();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
