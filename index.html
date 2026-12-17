@@ -310,6 +310,9 @@
           <button id="upload-data-menu-button" type="button" onclick="navigateMenu('upload')" class="hidden w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">
             <i class="fa-solid fa-file-arrow-up w-5 mr-1"></i> Upload Data
           </button>
+          <button id="letter-notice-menu-button" type="button" onclick="navigateMenu('letter-notice')" class="w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">
+            <i class="fa-solid fa-envelope-open-text w-5 mr-1"></i> Surat Pemberitahuan
+          </button>
         </nav>
       </aside>
 
@@ -1438,6 +1441,7 @@
       document.getElementById('failed-entry-menu-button').classList.toggle('hidden', !canEnterFailedPayment);
       document.getElementById('data-reset-menu-button').classList.toggle('hidden', !canResetPaymentData);
       document.getElementById('user-management-menu-button').classList.toggle('hidden', !canManageUsers);
+      document.getElementById('letter-notice-menu-button').classList.toggle('hidden', isPetugas);
       navigateMenu(isPetugas ? 'daily' : 'home');
     }
 
@@ -3078,8 +3082,10 @@
       };
 
       if (role === 'petugas' && page !== 'daily') {
-        alert('Role petugas hanya dapat mengakses menu Realisasi Harian.');
-        return;
+        if (page !== 'letter-notice') {
+          alert('Role petugas hanya dapat mengakses menu Realisasi Harian.');
+          return;
+        }
       }
       if (page === 'data-reset') {
         if (role !== 'super_user') {
@@ -3136,6 +3142,25 @@
         description.innerText = '';
         description.classList.add('hidden');
         renderUploadDataForm();
+        return;
+      }
+
+      if (page === 'letter-notice') {
+        activeReportPage = page;
+        setDashboardContentPage(false);
+        document.getElementById('report-page-title').innerText = 'Surat Pemberitahuan';
+        const description = document.getElementById('report-page-description');
+        description.innerText = `Generator surat dan daftar penerima untuk program ${String(currentProgram || 'yang dipilih').trim()}.`;
+        description.classList.remove('hidden');
+        report.classList.remove('md:flex', 'md:flex-col', 'md:overflow-hidden');
+        report.classList.add('md:flex', 'md:flex-col', 'md:overflow-hidden');
+        const reportContent = document.getElementById('report-page-content');
+        reportContent.className = 'md:flex md:flex-1 md:min-h-0';
+        reportContent.innerHTML = `
+          <iframe title="Surat Pemberitahuan"
+            src="surat_pemberitahuan.html?dashboardSessionToken=${encodeURIComponent(String(currentUser && currentUser.dashboardSessionToken || ''))}&program=${encodeURIComponent(String(currentProgram || ''))}"
+            class="w-full h-[calc(100vh-220px)] min-h-[600px] border-0 rounded-lg bg-white"
+            loading="lazy"></iframe>`;
         return;
       }
 
