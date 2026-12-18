@@ -592,6 +592,23 @@
       return '+' + wa;
     }
 
+    function formatMaskedNik(rawNik) {
+      const cleaned = String(rawNik || '').trim().replace(/^'+/, '').replace(/[\s-]+/g, '');
+      if (!cleaned || cleaned === '-') return '-';
+
+      const maskedMatch = cleaned.match(/^(\d+)[xX*]+$/);
+      if (maskedMatch) {
+        const prefix = maskedMatch[1];
+        return prefix.length >= 11 ? prefix.slice(0, 11) + 'xxxxx' : cleaned.toLowerCase();
+      }
+
+      if (/^\d+$/.test(cleaned)) {
+        return cleaned.length > 5 ? cleaned.slice(0, -5) + 'xxxxx' : 'x'.repeat(cleaned.length);
+      }
+
+      return cleaned.length > 5 ? cleaned.slice(0, -5) + 'xxxxx' : cleaned;
+    }
+
     function formatLetterDate(dateValue) {
       if (!dateValue) return '';
       const parts = String(dateValue).split('-');
@@ -871,7 +888,7 @@
           <tr class="border-b border-slate-200 ${i % 2 === 1 ? 'bg-slate-50/70' : ''}">
             <td class="py-1.5 px-2 text-center">${i + 1}</td>
             <td class="py-1.5 px-2 font-medium">${r.nama}</td>
-            <td class="py-1.5 px-2 font-mono text-[12px] font-semibold">${r.nik}</td>
+            <td class="py-1.5 px-2 font-mono text-[12px] font-semibold">${formatMaskedNik(r.nik)}</td>
             <td class="py-1.5 px-2">${r.kab}</td>
             <td class="py-1.5 px-2">${r.kec}</td>
           </tr>
@@ -1062,7 +1079,7 @@
         const bodyRows = comp.recipients.map((r, idx) => [
           idx + 1,
           r.nama,
-          r.nik,
+          formatMaskedNik(r.nik),
           r.kab,
           r.kec
         ]);
