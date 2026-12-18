@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HUPA - Generator PDF & Kirim WhatsApp PIC</title>
+  <title>Bantuan Subsidi Upah (BSU) - Generator PDF & Kirim WhatsApp PIC</title>
   
   <!-- Google Fonts: Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -314,7 +314,7 @@
             <div class="w-12 h-12 rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center mx-auto mb-3">
               <i data-lucide="file-up" class="w-6 h-6"></i>
             </div>
-            <p class="font-semibold text-slate-800 text-sm">Klik untuk memilih file Excel (<span class="text-brand-600">HUPA.xlsx</span>)</p>
+            <p class="font-semibold text-slate-800 text-sm">Klik untuk memilih file Excel (<span class="text-brand-600">BSU.xlsx</span>)</p>
             <p class="text-xs text-slate-500 mt-1">Di Google Sheets, klik <strong>File &gt; Download &gt; Microsoft Excel (.xlsx)</strong> lalu unggah di sini.</p>
           </div>
 
@@ -460,7 +460,7 @@
 
   <script>
     // =========================================================================
-    // 1. DATA CONTOH BAWAAN (DARI SCREENSHOT GOOGLE SHEETS HUPA PENGGUNA)
+    // 1. DATA CONTOH BAWAAN (DARI SCREENSHOT GOOGLE SHEETS BSU PENGGUNA)
     // =========================================================================
     const SAMPLE_PIC_DATA = [
       { perusahaan: "BUMI JASA UTAMA", alamat: "ENDE", jmlKpm: 2, pic: "ADOLFUS YOSEPH", noWa: "81234567801" },
@@ -533,17 +533,17 @@
       selectedCompany: '',
       dashboardSessionToken: new URLSearchParams(window.location.search).get('dashboardSessionToken') || '',
       program: new URLSearchParams(window.location.search).get('program') || '',
-      sourceName: 'Data Program HUPA',
+      sourceName: 'Data Program BSU',
       googleSheetsUrl: 'https://script.google.com/macros/s/AKfycbwH-xVg5N_OlaE7mXnZamLhKIHI8cV343BAYL6qKdpnAwmAjFih6HpsemWxK7-6NXwCTQ/exec',
       config: {
-        orgName: 'TIM PENYALUR HUPA - WILAYAH ENDE / FLORES',
-        officeCode: 'HUPA',
-        docTitle: 'PEMBERITAHUAN & DAFTAR PENERIMA BANTUAN SUBSIDI UPAH (HUPA) TAHUN 2026',
+        orgName: 'TIM PENYALUR BSU - WILAYAH ENDE / FLORES',
+        officeCode: 'BSU',
+        docTitle: 'PEMBERITAHUAN & DAFTAR PENERIMA BANTUAN SUBSIDI UPAH (BSU) TAHUN 2026',
         city: 'Ende',
         letterDate: '2026-12-16',
         cityDate: 'Ende, 16 Desember 2026',
-        pdfNote: 'Mohon bantuan Bapak/Ibu PIC Perusahaan untuk menginformasikan kepada nama-nama pekerja/penerima di bawah ini agar segera melakukan pencairan HUPA dengan membawa KTP Asli dan Kartu Kepesertaan BPJS Ketenagakerjaan. Penyaluran akan berakhir ditanggal 22 Desember 2026. Terima kasih',
-        waTemplate: `Yth. Bapak/Ibu *{PIC}*\nPIC *{PERUSAHAAN}*\nAlamat: {ALAMAT}\n\nDengan hormat,\nBersama ini kami kirimkan file PDF *Daftar Penerima Bantuan Subsidi Upah (HUPA)* untuk *{PERUSAHAAN}* sebanyak *{JUMLAH} penerima*.\n\nMohon bantuannya untuk menginformasikan kepada para penerima sesuai daftar terlampir agar segera melakukan pencairan dengan membawa *KTP Asli*.\n\nPenyaluran akan berakhir ditanggal 22 Desember 2026.\n\nTerima kasih atas kerja samanya.\n_SATGAS BSU 2026_Kantor Pos Ende 86300_`
+        pdfNote: 'Mohon bantuan Bapak/Ibu PIC Perusahaan untuk menginformasikan kepada nama-nama pekerja/penerima di bawah ini agar segera melakukan pencairan BSU dengan membawa KTP Asli dan Kartu Kepesertaan BPJS Ketenagakerjaan. Penyaluran akan berakhir ditanggal 22 Desember 2026. Terima kasih',
+        waTemplate: `Yth. Bapak/Ibu *{PIC}*\nPIC *{PERUSAHAAN}*\nAlamat: {ALAMAT}\n\nDengan hormat,\nBersama ini kami kirimkan file PDF *Daftar Penerima Bantuan Subsidi Upah (BSU)* untuk *{PERUSAHAAN}* sebanyak *{JUMLAH} penerima*.\n\nMohon bantuannya untuk menginformasikan kepada para penerima sesuai daftar terlampir agar segera melakukan pencairan dengan membawa *KTP Asli*.\n\nPenyaluran akan berakhir ditanggal 22 Desember 2026.\n\nTerima kasih atas kerja samanya.\n_SATGAS BSU 2026_Kantor Pos Ende 86300_`
       }
     };
 
@@ -882,7 +882,7 @@
             <thead>
               <tr class="bg-brand-800 text-white text-left">
                 <th class="py-2 px-2 text-center w-8">No</th>
-                <th class="py-2 px-2">Nama Penerima HUPA</th>
+                <th class="py-2 px-2">Nama Penerima BSU</th>
                 <th class="py-2 px-2">NIK</th>
                 <th class="py-2 px-2">Kabupaten</th>
                 <th class="py-2 px-2">Kecamatan</th>
@@ -894,7 +894,7 @@
       } else {
         tableHtml = `
           <div class="mt-4 p-4 border border-dashed border-slate-300 rounded-lg bg-slate-50 text-xs text-slate-600">
-            <p class="font-semibold text-slate-800 mb-1">Rekapitulasi Jumlah Penerima HUPA:</p>
+            <p class="font-semibold text-slate-800 mb-1">Rekapitulasi Jumlah Penerima BSU:</p>
             <p>Berdasarkan data rekap <strong>Data_pic</strong>, perusahaan <strong>${comp.perusahaan}</strong> memiliki alokasi sebanyak <strong>${comp.totalPenerima} KPM Penerima</strong>. (Detail nama per individu belum ditemukan pada tab <code>Database</code>).</p>
           </div>
         `;
@@ -929,7 +929,7 @@
               <span class="col-span-2 font-mono text-slate-800">: ${formatWaDisplay(comp.noWaRaw)}</span>
             </div>
             <div class="grid grid-cols-3 gap-2">
-              <span class="text-slate-500 font-medium">Jumlah Penerima HUPA</span>
+              <span class="text-slate-500 font-medium">Jumlah Penerima BSU</span>
               <span class="col-span-2 font-bold text-brand-700">: ${comp.totalPenerima} Orang / KPM</span>
             </div>
           </div>
@@ -947,7 +947,7 @@
         <div class="mt-8 pt-4 flex justify-end text-xs">
           <div class="text-center w-56">
             <p class="text-slate-700">${getCityDateText()}</p>
-            <p class="font-semibold text-slate-800 mt-0.5">SATGAS Penyalur HUPA</p>
+            <p class="font-semibold text-slate-800 mt-0.5">SATGAS Penyaluran BSU</p>
             <p class="font-semibold text-slate-800">Kantor Pos Ende 86300</p>
             <div class="h-14 mx-8 border-b-2 border-dotted border-slate-400"></div>
           </div>
@@ -1069,7 +1069,7 @@
 
         doc.autoTable({
           startY: afterTableY,
-          head: [['No', 'Nama Penerima HUPA', 'NIK', 'Kabupaten', 'Kecamatan']],
+          head: [['No', 'Nama Penerima BSU', 'NIK', 'Kabupaten', 'Kecamatan']],
           body: bodyRows,
           theme: 'grid',
           styles: {
@@ -1105,7 +1105,7 @@
         doc.setFontSize(8.5);
         doc.setTextColor(113, 63, 18);
         doc.text(
-          `Rekapitulasi Alokasi: ${comp.totalPenerima} KPM Penerima HUPA (Detail individu menyusul pada lampiran Database).`,
+          `Rekapitulasi Alokasi: ${comp.totalPenerima} KPM Penerima BSU (Detail individu menyusul pada lampiran Database).`,
           18,
           afterTableY + 9.5
         );
@@ -1123,7 +1123,7 @@
       doc.setTextColor(30, 41, 59);
       doc.text(getCityDateText(), 162, signatureY, { align: 'center' });
       doc.setFont('helvetica', 'bold');
-      doc.text('SATGAS Penyalur HUPA', 162, signatureY + 5, { align: 'center' });
+      doc.text('SATGAS Penyalur BSU', 162, signatureY + 5, { align: 'center' });
       doc.text('Kantor Pos Ende 86300', 162, signatureY + 10, { align: 'center' });
       doc.setDrawColor(100, 116, 139);
       doc.setLineWidth(0.25);
@@ -1145,7 +1145,7 @@
       if (!comp) return;
       try {
         const doc = await createPdfDocForCompany(comp);
-        const filename = `HUPA86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+        const filename = `BSU86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
         doc.save(filename);
         showToast(`PDF berhasil diunduh: ${filename}`, 'success');
         return filename;
@@ -1172,7 +1172,7 @@
           const comp = companies[index];
           const doc = await createPdfDocForCompany(comp);
           const pdfBlob = doc.output('blob');
-          const safeName = `${String(index + 1).padStart(3, '0')}_HUPA86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+          const safeName = `${String(index + 1).padStart(3, '0')}_BSU86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
           zip.file(safeName, pdfBlob);
         }
 
@@ -1180,7 +1180,7 @@
         const url = URL.createObjectURL(zipBlob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Semua_PDF_HUPA86300_${new Date().toISOString().slice(0, 10)}.zip`;
+        a.download = `Semua_PDF_BSU86300_${new Date().toISOString().slice(0, 10)}.zip`;
         a.click();
         URL.revokeObjectURL(url);
         showToast(`Berhasil mengunduh ${companies.length} PDF dalam file ZIP!`, 'success');
@@ -1237,14 +1237,14 @@
       if (!comp) return;
 
       const doc = await createPdfDocForCompany(comp);
-      const filename = `HUPA86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+      const filename = `BSU86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
       const pdfBlob = doc.output('blob');
       const file = new File([pdfBlob], filename, { type: 'application/pdf' });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({
-            title: `HUPA - ${comp.perusahaan}`,
+            title: `BSU - ${comp.perusahaan}`,
             text: buildWaMessage(comp),
             files: [file]
           });
@@ -1400,12 +1400,12 @@
     function resetToSampleData() {
       state.companies = buildMergedCompanies(SAMPLE_PIC_DATA, SAMPLE_DATABASE_ROWS);
       state.selectedIndex = 0;
-      state.sourceName = 'Data Program HUPA';
+      state.sourceName = 'Data Program BSU';
       updateStats();
       renderCompanyList();
       renderPreview();
       closeModal('modal-import');
-      showToast('Data dikembalikan ke sampel bawaan HUPA.', 'info');
+      showToast('Data dikembalikan ke sampel bawaan BSU.', 'info');
     }
 
     // =========================================================================
