@@ -1016,6 +1016,11 @@
     function paymentDateKey(value) {
       const text = String(value == null ? '' : value).trim();
       if (!text) return '';
+      if (/^\d{4}-\d{2}-\d{2}[T ]/.test(text)) {
+        const parsedDateTime = new Date(text);
+        if (Number.isNaN(parsedDateTime.getTime())) return '';
+        return `${parsedDateTime.getFullYear()}-${String(parsedDateTime.getMonth() + 1).padStart(2, '0')}-${String(parsedDateTime.getDate()).padStart(2, '0')}`;
+      }
       const isoDate = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
       if (isoDate) return `${isoDate[1]}-${isoDate[2]}-${isoDate[3]}`;
       const localDate = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
@@ -1025,6 +1030,13 @@
       const parsedDate = new Date(text);
       if (Number.isNaN(parsedDate.getTime())) return '';
       return `${parsedDate.getFullYear()}-${String(parsedDate.getMonth() + 1).padStart(2, '0')}-${String(parsedDate.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatPaymentDate(value) {
+      const dateKey = paymentDateKey(value);
+      if (!dateKey) return '-';
+      const [year, month, day] = dateKey.split('-');
+      return `${day}/${month}/${year}`;
     }
 
     function reportTable(rows, emptyText, targetId = 'report-page-content', page = 1) {
@@ -1042,7 +1054,7 @@
           </div>
           <table class="w-full text-left text-sm">
             <thead class="bg-gray-100 text-xs uppercase"><tr><th class="p-3">NIK</th><th class="p-3">Nama</th><th class="p-3">Batch</th><th class="p-3">Wilayah</th><th class="p-3">Nominal</th><th class="p-3">Status</th><th class="p-3">Tanggal Bayar</th></tr></thead>
-            <tbody>${displayed.length ? displayed.map(row => `<tr class="border-t"><td class="p-3">${escapeHtml(row.NIK || '-')}</td><td class="p-3">${escapeHtml(row.NAMA || '-')}</td><td class="p-3">${escapeHtml(row.KODE_BATCH || '-')}</td><td class="p-3">${escapeHtml([row.NMDESA_DTKS, row.NMKEC_DTKS, row.NMKAB_DTKS].filter(Boolean).join(', '))}</td><td class="p-3">${formatRp(row.NOMINAL)}</td><td class="p-3">${escapeHtml(row.STATUS_BAYAR || 'Belum Bayar')}</td><td class="p-3">${escapeHtml(row.TGL_BAYAR || '-')}</td></tr>`).join('') : `<tr><td colspan="7" class="p-8 text-center text-gray-500">${escapeHtml(emptyText)}</td></tr>`}</tbody>
+            <tbody>${displayed.length ? displayed.map(row => `<tr class="border-t"><td class="p-3">${escapeHtml(row.NIK || '-')}</td><td class="p-3">${escapeHtml(row.NAMA || '-')}</td><td class="p-3">${escapeHtml(row.KODE_BATCH || '-')}</td><td class="p-3">${escapeHtml([row.NMDESA_DTKS, row.NMKEC_DTKS, row.NMKAB_DTKS].filter(Boolean).join(', '))}</td><td class="p-3">${formatRp(row.NOMINAL)}</td><td class="p-3">${escapeHtml(row.STATUS_BAYAR || 'Belum Bayar')}</td><td class="p-3">${escapeHtml(formatPaymentDate(row.TGL_BAYAR))}</td></tr>`).join('') : `<tr><td colspan="7" class="p-8 text-center text-gray-500">${escapeHtml(emptyText)}</td></tr>`}</tbody>
           </table>
           <div class="flex items-center justify-between border-t px-4 py-3 text-xs text-gray-500">
             <span>Menampilkan ${displayed.length ? start + 1 : 0}–${start + displayed.length} dari ${rows.length}</span>
@@ -1051,7 +1063,10 @@
         </div>`;
       document.getElementById(`${targetId}-export`).addEventListener('click', () => {
         const headers = ['NIK', 'NAMA', 'NO_VOUCHER', 'KODE_BATCH', 'NMKAB_DTKS', 'NMKEC_DTKS', 'NMDESA_DTKS', 'NOMINAL', 'STATUS_BAYAR', 'TGL_BAYAR'];
-        const csv = [headers.join(',')].concat(rows.map(row => headers.map(key => `"${String(row[key] == null ? '' : row[key]).replace(/"/g, '""')}"`).join(','))).join('\n');
+        const csv = [headers.join(',')].concat(rows.map(row => headers.map(key => {
+          const value = key === 'TGL_BAYAR' ? paymentDateKey(row[key]) : row[key];
+          return `"${String(value == null ? '' : value).replace(/"/g, '""')}"`;
+        }).join(','))).join('\n');
         const link = document.createElement('a');
         const fileUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
         link.href = fileUrl;
