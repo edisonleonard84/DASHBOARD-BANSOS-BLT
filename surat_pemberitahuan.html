@@ -419,7 +419,7 @@
 
       <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
         <button onclick="closeModal('modal-template')" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold rounded-xl cursor-pointer">Batal</button>
-        <button onclick="saveTemplateSettings()" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer">Simpan Pengaturan</button>
+        <button id="btn-save-template-settings" onclick="saveTemplateSettings()" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl shadow-sm cursor-pointer">Simpan Pengaturan</button>
       </div>
     </div>
   </div>
@@ -547,6 +547,8 @@
         waTemplate: `Yth. Bapak/Ibu *{PIC}*\nPIC *{PERUSAHAAN}*\nAlamat: {ALAMAT}\n\nDengan hormat,\nBersama ini kami kirimkan file PDF *Daftar Penerima Bantuan Subsidi Upah (BSU)* untuk *{PERUSAHAAN}* sebanyak *{JUMLAH} penerima*.\n\nMohon bantuannya untuk menginformasikan kepada para penerima sesuai daftar terlampir agar segera melakukan pencairan dengan membawa *KTP Asli*.\n\nPenyaluran akan berakhir ditanggal 22 Desember 2026.\n\nTerima kasih atas kerja samanya.\n_SATGAS BSU 2026_Kantor Pos Ende 86300_`
       }
     };
+    let suratSettingsLoaded = false;
+    let suratSettingsLoadPromise = null;
 
     // =========================================================================
     // 3. DATA NORMALIZATION & MERGING ENGINE
@@ -1536,8 +1538,17 @@
     // =========================================================================
     // 8. MODAL CONTROLS & SETTINGS
     // =========================================================================
-    function openModal(id) {
+    async function openModal(id) {
       if (id === 'modal-template') {
+        if (state.dashboardSessionToken && state.program && !suratSettingsLoaded) {
+          try {
+            await loadTemplateSettingsFromGoogleSheets();
+          } catch (error) {
+            console.error(error);
+            showToast(`Gagal memuat pengaturan: ${error.message || 'Periksa koneksi Google Sheets.'}`, 'error');
+            return;
+          }
+        }
         document.getElementById('cfg-org-name').value = state.config.orgName;
         document.getElementById('cfg-office-code').value = state.config.officeCode;
         document.getElementById('cfg-doc-title').value = state.config.docTitle;
@@ -1575,19 +1586,73 @@
         : 'import-tab-btn py-3 px-4 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 cursor-pointer';
     }
 
-    function saveTemplateSettings() {
-      state.config.orgName = document.getElementById('cfg-org-name').value.trim() || state.config.orgName;
-      state.config.officeCode = document.getElementById('cfg-office-code').value.trim() || state.config.officeCode;
-      state.config.docTitle = document.getElementById('cfg-doc-title').value.trim() || state.config.docTitle;
-      state.config.city = document.getElementById('cfg-city').value.trim() || state.config.city;
-      state.config.letterDate = document.getElementById('cfg-letter-date').value || state.config.letterDate;
-      state.config.cityDate = getCityDateText();
-      state.config.pdfNote = document.getElementById('cfg-pdf-note').value.trim() || state.config.pdfNote;
-      state.config.waTemplate = document.getElementById('cfg-wa-template').value.trim() || state.config.waTemplate;
+    async function requestSuratSettingsApi(action, extra = {}) {
+      if (!state.googleSheetsUrl) throw new Error('URL Google Sheets belum diatur.');
+      if (!state.dashboardSessionToken || !state.program) {
+        throw new Error('Buka Surat Pemberitahuan dari dashboard setelah login dan memilih program.');
+      }
+      const response = await fetch(state.googleSheetsUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: action,
+          dashboardSessionToken: state.dashboardSessionToken,
+          program: state.program,
+          ...extra
+        })
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = await response.json();
+      if (payload.status !== 'success') throw new Error(payload.message || 'Respons Apps Script tidak valid.');
+      return payload;
+    }
 
-      renderPreview();
-      closeModal('modal-template');
-      showToast('Pengaturan kop surat & template WhatsApp disimpan.', 'success');
+    async function loadTemplateSettingsFromGoogleSheets() {
+      if (suratSettingsLoaded) return;
+      if (!suratSettingsLoadPromise) {
+        suratSettingsLoadPromise = requestSuratSettingsApi('suratGetSettings')
+          .then(payload => {
+            state.config = { ...state.config, ...(payload.settings || {}) };
+            state.config.cityDate = getCityDateText();
+            suratSettingsLoaded = true;
+            renderPreview();
+          })
+          .finally(() => {
+            suratSettingsLoadPromise = null;
+          });
+      }
+      return suratSettingsLoadPromise;
+    }
+
+    async function saveTemplateSettings() {
+      const button = document.getElementById('btn-save-template-settings');
+      const settings = {
+        orgName: document.getElementById('cfg-org-name').value.trim() || state.config.orgName,
+        officeCode: document.getElementById('cfg-office-code').value.trim() || state.config.officeCode,
+        docTitle: document.getElementById('cfg-doc-title').value.trim() || state.config.docTitle,
+        city: document.getElementById('cfg-city').value.trim() || state.config.city,
+        letterDate: document.getElementById('cfg-letter-date').value || state.config.letterDate,
+        pdfNote: document.getElementById('cfg-pdf-note').value.trim() || state.config.pdfNote,
+        waTemplate: document.getElementById('cfg-wa-template').value.trim() || state.config.waTemplate
+      };
+
+      button.disabled = true;
+      button.textContent = 'Menyimpan...';
+      try {
+        const payload = await requestSuratSettingsApi('suratSaveSettings', { settings });
+        state.config = { ...state.config, ...(payload.settings || settings) };
+        state.config.cityDate = getCityDateText();
+        suratSettingsLoaded = true;
+        renderPreview();
+        closeModal('modal-template');
+        showToast('Pengaturan berhasil disimpan ke Google Sheets.', 'success');
+      } catch (error) {
+        console.error(error);
+        showToast(`Gagal menyimpan pengaturan: ${error.message || 'Periksa koneksi Google Sheets.'}`, 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Simpan Pengaturan';
+      }
     }
 
     function openEditPicModal() {
@@ -1675,6 +1740,12 @@
       renderCompanyList();
       renderPreview();
       lucide.createIcons();
+      if (state.dashboardSessionToken && state.program) {
+        loadTemplateSettingsFromGoogleSheets().catch(error => {
+          console.error(error);
+          showToast(`Gagal memuat pengaturan: ${error.message || 'Periksa koneksi Google Sheets.'}`, 'error');
+        });
+      }
     });
   </script>
 </body>
