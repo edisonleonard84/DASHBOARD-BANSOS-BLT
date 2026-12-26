@@ -1730,7 +1730,7 @@
           }
           throw new Error(
             `${danomMatches} penerima cocok berdasarkan KODE_DANOM, tetapi nama perusahaan tidak cocok. ` +
-            'Periksa kolom perusahaan pada database penerima.'
+            'Pencocokan menggunakan NMDESA_DTKS pada database dan NAMA_PERUSAHAAN pada data_pic_bsu.'
           );
         }
         state.companies = companies;
