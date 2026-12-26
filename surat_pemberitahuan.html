@@ -1712,7 +1712,16 @@
 
         const companies = buildMergedCompanies(picRows, dbRows, true);
         if (companies.length === 0) {
-          throw new Error('Tidak ada penerima belum terbayar yang cocok berdasarkan KODE_DANOM dan NAMA_PERUSAHAAN.');
+          if (dbRows.length === 0) {
+            throw new Error('Tidak ditemukan penerima dengan STATUS_BAYAR kosong pada program ini.');
+          }
+          if (picRows.length === 0) {
+            throw new Error(`${dbRows.length} penerima belum terbayar ditemukan, tetapi data kontak PIC kosong.`);
+          }
+          throw new Error(
+            `${dbRows.length} penerima belum terbayar dan ${picRows.length} kontak ditemukan, ` +
+            'tetapi tidak ada pasangan KODE_DANOM dan NAMA_PERUSAHAAN yang cocok.'
+          );
         }
         state.companies = companies;
         state.selectedIndex = 0;
