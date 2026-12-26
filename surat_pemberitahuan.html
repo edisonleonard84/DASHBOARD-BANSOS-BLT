@@ -1718,9 +1718,19 @@
           if (picRows.length === 0) {
             throw new Error(`${dbRows.length} penerima belum terbayar ditemukan, tetapi data kontak PIC kosong.`);
           }
+          const picDanomCodes = new Set(
+            picRows.map(row => normalizeKey(row.kodeDanom)).filter(Boolean)
+          );
+          const danomMatches = dbRows.filter(row => picDanomCodes.has(normalizeKey(row.kodeDanom))).length;
+          if (danomMatches === 0) {
+            throw new Error(
+              `${dbRows.length} penerima belum terbayar dan ${picRows.length} kontak ditemukan, ` +
+              'tetapi tidak ada KODE_DANOM yang cocok.'
+            );
+          }
           throw new Error(
-            `${dbRows.length} penerima belum terbayar dan ${picRows.length} kontak ditemukan, ` +
-            'tetapi tidak ada pasangan KODE_DANOM dan NAMA_PERUSAHAAN yang cocok.'
+            `${danomMatches} penerima cocok berdasarkan KODE_DANOM, tetapi nama perusahaan tidak cocok. ` +
+            'Periksa kolom perusahaan pada database penerima.'
           );
         }
         state.companies = companies;
