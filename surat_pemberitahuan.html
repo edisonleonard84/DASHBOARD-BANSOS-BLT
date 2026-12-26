@@ -246,14 +246,14 @@
           </div>
         </div>
 
-        <!-- Edit Nomor WA / PIC Cepat jika kosong atau salah -->
+        <!-- Kontak PIC dibaca dari database BSU -->
         <div id="quick-pic-bar" class="px-4 py-2.5 bg-amber-50/70 border-b border-amber-100 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 text-amber-800">
             <i data-lucide="user-check" class="w-4 h-4 text-amber-600 shrink-0"></i>
             <span>PIC: <strong id="bar-pic-name">-</strong> | WhatsApp: <strong id="bar-pic-wa">-</strong></span>
           </div>
           <button onclick="openEditPicModal()" class="text-brand-700 hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer">
-            <i data-lucide="pencil" class="w-3 h-3"></i> Edit PIC / No. WA
+            <i data-lucide="eye" class="w-3 h-3"></i> Lihat PIC / No. WA
           </button>
         </div>
 
@@ -424,36 +424,37 @@
     </div>
   </div>
 
-  <!-- MODAL 3: EDIT DATA PIC & NOMOR WA -->
+  <!-- MODAL 3: LIHAT DATA PIC & NOMOR WA -->
   <div id="modal-edit-pic" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-        <h3 class="font-bold text-slate-800 text-sm">Edit Kontak PIC Perusahaan</h3>
+        <h3 class="font-bold text-slate-800 text-sm">Kontak PIC Perusahaan (Hanya Baca)</h3>
         <button onclick="closeModal('modal-edit-pic')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
       <div class="p-5 space-y-3 text-sm">
+        <p class="text-xs text-slate-500">Data kontak diambil dari database BSU. Untuk koreksi, ubah langsung pada sheet <code>data_pic_bsu</code>.</p>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Perusahaan</label>
           <input type="text" id="edit-company-name" disabled class="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-xl text-slate-600 font-semibold text-xs" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat Perusahaan</label>
-          <input type="text" id="edit-company-address" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+          <input type="text" id="edit-company-address" readonly class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Nama PIC</label>
-          <input type="text" id="edit-pic-name" placeholder="Contoh: YUANITA" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs" />
+          <input type="text" id="edit-pic-name" readonly class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp PIC (contoh: 82144901943 atau 0821...)</label>
-          <input type="text" id="edit-pic-wa" placeholder="82144901943" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono" />
+          <input type="text" id="edit-pic-wa" readonly class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono" />
         </div>
       </div>
       <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
         <button onclick="closeModal('modal-edit-pic')" class="px-3.5 py-2 bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer">Batal</button>
-        <button onclick="saveEditedPic()" class="px-4 py-2 bg-brand-600 text-white rounded-xl text-xs font-semibold cursor-pointer">Simpan Perubahan</button>
+        <button type="button" disabled class="px-4 py-2 bg-slate-300 text-slate-500 rounded-xl text-xs font-semibold cursor-not-allowed">Data Hanya Baca</button>
       </div>
     </div>
   </div>
@@ -626,14 +627,92 @@
       return city && dateText ? `${city}, ${dateText}` : (city || dateText);
     }
 
-    function buildMergedCompanies(picRows, dbRows) {
+    function buildCompaniesByDanom(picRows, dbRows) {
+      const contactsByCompany = new Map();
+      const companies = new Map();
+
+      picRows.forEach(row => {
+        const kodeDanom = normalizeKey(row.kodeDanom);
+        const perusahaan = String(row.perusahaan || '').trim();
+        if (!kodeDanom || !perusahaan) return;
+
+        const key = JSON.stringify([kodeDanom, normalizeKey(perusahaan)]);
+        const existing = contactsByCompany.get(key);
+        if (existing) {
+          const sameContact = normalizeKey(existing.alamat) === normalizeKey(row.alamat) &&
+            normalizeKey(existing.pic) === normalizeKey(row.pic) &&
+            String(existing.noWa || '').replace(/\D/g, '') === String(row.noWa || '').replace(/\D/g, '');
+          if (!sameContact) {
+            throw new Error(`KODE_DANOM ${row.kodeDanom} dan perusahaan "${perusahaan}" memiliki data kontak berbeda di data_pic_bsu.`);
+          }
+          return;
+        }
+        contactsByCompany.set(key, row);
+      });
+
+      dbRows.forEach(rec => {
+        const kodeDanom = normalizeKey(rec.kodeDanom);
+        const perusahaan = String(rec.perusahaan || '').trim();
+        if (!kodeDanom || !perusahaan) return;
+
+        const key = JSON.stringify([kodeDanom, normalizeKey(perusahaan)]);
+        const contact = contactsByCompany.get(key);
+        if (!contact) return;
+        if (!companies.has(key)) {
+          companies.set(key, {
+            kodeDanom: String(rec.kodeDanom || '').trim(),
+            perusahaan: perusahaan,
+            alamat: String(contact.alamat || '-').trim(),
+            jmlKpmSheet: 0,
+            pic: String(contact.pic || '').trim(),
+            noWaRaw: String(contact.noWa || '').trim(),
+            recipients: []
+          });
+        }
+
+        companies.get(key).recipients.push({
+          kab: String(rec.kab || '-').trim(),
+          kec: String(rec.kec || '-').trim(),
+          nama: String(rec.nama || '-').trim(),
+          nik: String(rec.nik || '-').trim()
+        });
+      });
+
+      return Array.from(companies.values())
+        .map(item => ({ ...item, totalPenerima: item.recipients.length }))
+        .filter(item => item.recipients.length > 0);
+    }
+
+    function buildMergedCompanies(picRows, dbRows, matchByDanom = false) {
+      if (matchByDanom) return buildCompaniesByDanom(picRows, dbRows);
+
       const map = new Map();
+      const picByDanom = new Map();
+      const contactSignatures = new Map();
 
       // 1. Masukkan semua perusahaan dari Data_pic
       picRows.forEach(row => {
         const nameRaw = String(row.perusahaan || '').trim();
         if (!nameRaw) return;
         const key = normalizeKey(nameRaw);
+        const kodeDanom = normalizeKey(row.kodeDanom);
+        if (kodeDanom) {
+          if (picByDanom.has(kodeDanom)) {
+            throw new Error(`KODE_DANOM ${row.kodeDanom} muncul lebih dari sekali pada data kontak.`);
+          }
+          picByDanom.set(kodeDanom, row);
+          if (!map.has(key)) {
+            map.set(key, {
+              perusahaan: nameRaw,
+              alamat: '-',
+              jmlKpmSheet: 0,
+              pic: '',
+              noWaRaw: '',
+              recipients: []
+            });
+          }
+          return;
+        }
         map.set(key, {
           perusahaan: nameRaw,
           alamat: String(row.alamat || '-').trim(),
@@ -646,7 +725,8 @@
 
       // 2. Cocokkan baris dari sheet Database berdasarkan NMDESA_DTKS == NAMA PERUSAHAAN
       dbRows.forEach(rec => {
-        const compRaw = String(rec.perusahaan || '').trim();
+        const contact = rec.kodeDanom ? picByDanom.get(normalizeKey(rec.kodeDanom)) : null;
+        const compRaw = String((contact && contact.perusahaan) || rec.perusahaan || '').trim();
         if (!compRaw) return;
         const key = findMatchingCompanyKey(map, compRaw) || normalizeKey(compRaw);
 
@@ -662,7 +742,23 @@
           });
         }
 
-        map.get(key).recipients.push({
+        const company = map.get(key);
+        if (contact) {
+          const signature = [
+            normalizeKey(contact.alamat),
+            normalizeKey(contact.pic),
+            String(contact.noWa || '').replace(/\D/g, '')
+          ].join('|');
+          const previousSignature = contactSignatures.get(key);
+          if (previousSignature && previousSignature !== signature) {
+            throw new Error(`Perusahaan ${compRaw} memiliki lebih dari satu data PIC berbeda untuk KODE_DANOM.`);
+          }
+          contactSignatures.set(key, signature);
+          company.alamat = String(contact.alamat || '-').trim();
+          company.pic = String(contact.pic || '').trim();
+          company.noWaRaw = String(contact.noWa || '').trim();
+        }
+        company.recipients.push({
           kab: String(rec.kab || '-').trim(),
           kec: String(rec.kec || '-').trim(),
           nama: String(rec.nama || '-').trim(),
@@ -723,6 +819,14 @@
       return { ...comp, recipients, totalPenerima: recipients.length };
     }
 
+    function getCompanyFilterValue(comp) {
+      return JSON.stringify([normalizeKey(comp.kodeDanom), normalizeKey(comp.perusahaan)]);
+    }
+
+    function getCompanyFilterLabel(comp) {
+      return comp.kodeDanom ? `${comp.perusahaan} - ${comp.kodeDanom}` : comp.perusahaan;
+    }
+
     function getFilteredCompanies() {
       return state.companies
         .map((comp, originalIdx) => ({ ...comp, originalIdx }))
@@ -734,7 +838,7 @@
             if (!inKabupaten) return false;
           }
           if (state.selectedCompany &&
-              normalizeKey(comp.perusahaan) !== normalizeKey(state.selectedCompany)) {
+              getCompanyFilterValue(comp) !== state.selectedCompany) {
             return false;
           }
           const hasWa = formatWaNumber(comp.noWaRaw) !== '';
@@ -775,11 +879,11 @@
         )
       );
       if (state.selectedCompany &&
-          !availableCompanies.some(comp => normalizeKey(comp.perusahaan) === normalizeKey(state.selectedCompany))) {
+          !availableCompanies.some(comp => getCompanyFilterValue(comp) === state.selectedCompany)) {
         state.selectedCompany = '';
       }
       companySelect.replaceChildren(new Option('Semua Perusahaan', ''));
-      availableCompanies.forEach(comp => companySelect.add(new Option(comp.perusahaan, comp.perusahaan)));
+      availableCompanies.forEach(comp => companySelect.add(new Option(getCompanyFilterLabel(comp), getCompanyFilterValue(comp))));
       companySelect.value = state.selectedCompany;
     }
 
@@ -835,6 +939,7 @@
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 mb-1">
                 <h4 class="font-bold text-xs sm:text-sm text-slate-800 truncate">${comp.perusahaan}</h4>
+                ${comp.kodeDanom ? `<span class="text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">Danom ${comp.kodeDanom}</span>` : ''}
               </div>
               <p class="text-[11px] text-slate-500 truncate mb-2">${comp.alamat || '-'}</p>
               
@@ -974,7 +1079,7 @@
 
     function selectCompany(idx) {
       state.selectedIndex = idx;
-      state.selectedCompany = state.companies[idx] ? state.companies[idx].perusahaan : '';
+      state.selectedCompany = state.companies[idx] ? getCompanyFilterValue(state.companies[idx]) : '';
       syncSuratFilterOptions();
       renderCompanyList();
       renderPreview();
@@ -1280,8 +1385,9 @@
     // =========================================================================
     function findColumnValue(rowObj, candidateKeys) {
       const keys = Object.keys(rowObj);
+      const normalize = value => String(value || '').trim().toUpperCase().replace(/_/g, ' ').replace(/\s+/g, ' ');
       for (const cand of candidateKeys) {
-        const found = keys.find(k => k.trim().toUpperCase() === cand.toUpperCase());
+        const found = keys.find(k => normalize(k) === normalize(cand));
         if (found !== undefined && rowObj[found] !== undefined && rowObj[found] !== null) {
           return rowObj[found];
         }
@@ -1292,11 +1398,12 @@
     function parseSheetRowsToPic(jsonRows) {
       return jsonRows
         .map(row => ({
+          kodeDanom: findColumnValue(row, ['KODE_DANOM']),
           perusahaan: findColumnValue(row, ['NAMA PERUSAHAAN', 'PERUSAHAAN', 'NMDESA_DTKS']),
-          alamat: findColumnValue(row, ['ALAMAT', 'ADDRESS']),
+          alamat: findColumnValue(row, ['ALAMAT_PERUSAHAAN', 'ALAMAT', 'ADDRESS']),
           jmlKpm: findColumnValue(row, ['JMLH KPM PENERIMA', 'JUMLAH KPM', 'JUMLAH', 'JMLH']),
-          pic: findColumnValue(row, ['NAMA', 'PIC', 'NAMA PIC']),
-          noWa: findColumnValue(row, ['NO', 'NO WA', 'WHATSAPP', 'NO HP', 'HP', 'TELEPON'])
+          pic: findColumnValue(row, ['NAMA_PIC_PERUSAHAAN', 'NAMA', 'PIC', 'NAMA PIC']),
+          noWa: findColumnValue(row, ['NO_HP_PIC', 'NO', 'NO WA', 'WHATSAPP', 'NO HP', 'HP', 'TELEPON'])
         }))
         .filter(r => String(r.perusahaan || '').trim() !== '');
     }
@@ -1304,6 +1411,7 @@
     function parseSheetRowsToDb(jsonRows) {
       return jsonRows
         .map(row => ({
+          kodeDanom: findColumnValue(row, ['KODE_DANOM']),
           kab: findColumnValue(row, ['NMKAB_DT', 'KABUPATEN', 'KAB']),
           kec: findColumnValue(row, ['NMKEC_DTKS', 'KECAMATAN', 'KEC']),
           perusahaan: findColumnValue(row, ['NMDESA_DTKS', 'NAMA PERUSAHAAN', 'PERUSAHAAN']),
@@ -1492,21 +1600,6 @@
       openModal('modal-edit-pic');
     }
 
-    function saveEditedPic() {
-      const comp = state.companies[state.selectedIndex];
-      if (!comp) return;
-      comp.alamat = document.getElementById('edit-company-address').value.trim();
-      comp.pic = document.getElementById('edit-pic-name').value.trim();
-      comp.noWaRaw = document.getElementById('edit-pic-wa').value.trim();
-
-      savePicToGoogleSheets(comp);
-      updateStats();
-      renderCompanyList();
-      renderPreview();
-      closeModal('modal-edit-pic');
-      showToast('Data PIC & nomor WhatsApp berhasil diperbarui.', 'success');
-    }
-
     // =========================================================================
     // 9. INITIALIZATION
     // =========================================================================
@@ -1536,6 +1629,7 @@
         if (payload.status !== 'success') throw new Error(payload.message || 'Respons Apps Script tidak valid');
 
         const picRows = payload.picRows.map(row => ({
+          kodeDanom: row.kodeDanom,
           perusahaan: row.perusahaan,
           alamat: row.alamat,
           jmlKpm: row.jmlKpm,
@@ -1543,6 +1637,7 @@
           noWa: row.noWa
         }));
         const dbRows = payload.dbRows.map(row => ({
+          kodeDanom: row.kodeDanom,
           kab: row.kab,
           kec: row.kec,
           perusahaan: row.perusahaan,
@@ -1550,7 +1645,11 @@
           nik: row.nik
         }));
 
-        state.companies = buildMergedCompanies(picRows, dbRows);
+        const companies = buildMergedCompanies(picRows, dbRows, true);
+        if (companies.length === 0) {
+          throw new Error('Tidak ada penerima belum terbayar yang cocok berdasarkan KODE_DANOM dan NAMA_PERUSAHAAN.');
+        }
+        state.companies = companies;
         state.selectedIndex = 0;
         state.sourceName = 'Google Sheets';
         updateStats();
@@ -1561,33 +1660,6 @@
       } catch (error) {
         console.error(error);
         showToast(`Gagal memuat data: ${error.message || 'Periksa URL, akses akun, dan nama tab.'}`, 'error');
-      }
-    }
-
-    async function savePicToGoogleSheets(comp) {
-      if (!state.googleSheetsUrl) return;
-      if (!state.dashboardSessionToken) {
-        showToast('Sesi dashboard tidak ditemukan. Login kembali untuk menyimpan perubahan PIC.', 'error');
-        return;
-      }
-      try {
-        await fetch(state.googleSheetsUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'savePic',
-            dashboardSessionToken: state.dashboardSessionToken,
-            perusahaan: comp.perusahaan,
-            alamat: comp.alamat,
-            pic: comp.pic,
-            noWa: comp.noWaRaw
-          })
-        });
-        showToast('Perubahan dikirim ke Google Sheets.', 'success');
-      } catch (error) {
-        console.error(error);
-        showToast('Perubahan belum berhasil dikirim ke Google Sheets.', 'error');
       }
     }
 
