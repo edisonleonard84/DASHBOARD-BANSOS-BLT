@@ -1468,6 +1468,43 @@
       const requestId = ++officeLookupRequest;
       setReportPage('Alokasi Realisasi Kantor', '');
       const content = document.getElementById('report-page-content');
+      if (isSuratNoticeProgram(currentProgram)) {
+        const groups = new Map();
+        allData.forEach(row => {
+          const office = String(row.KANTOR_BAYAR || '').trim() || 'Kantor tidak tercatat';
+          if (!groups.has(office)) {
+            groups.set(office, {
+              label: office,
+              allocationKpm: 0, allocationRp: 0, allocationRows: [],
+              distributedKpm: 0, distributedRp: 0, distributedRows: [],
+              failedKpm: 0, failedRp: 0, failedRows: [],
+              remainingKpm: 0, remainingRp: 0, remainingRows: []
+            });
+          }
+
+          const group = groups.get(office);
+          const amount = Number(row.NOMINAL) || 0;
+          group.allocationKpm++;
+          group.allocationRp += amount;
+          group.allocationRows.push(row);
+          if (isPaid(row)) {
+            group.distributedKpm++;
+            group.distributedRp += amount;
+            group.distributedRows.push(row);
+          } else if (isFailed(row)) {
+            group.failedKpm++;
+            group.failedRp += amount;
+            group.failedRows.push(row);
+          } else {
+            group.remainingKpm++;
+            group.remainingRp += amount;
+            group.remainingRows.push(row);
+          }
+        });
+        renderOfficeSummary(Array.from(groups.values()));
+        return;
+      }
+
       content.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">Memuat referensi kantor dan Kode Danom...</div>';
       try {
         const result = await apiPost({
@@ -1548,7 +1585,7 @@
       const content = document.getElementById('report-page-content');
       reportKpmDetailRows.clear();
       if (groups.length === 0) {
-        content.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">Tidak ada nama kantor di sheet kode_danom.</div>';
+        content.innerHTML = '<div class="bg-white rounded-lg shadow p-6 text-sm text-gray-500">Tidak ada data kantor untuk program ini.</div>';
         return;
       }
 
