@@ -49,28 +49,27 @@
       #pdf-preview thead { display: table-header-group; }
       #pdf-preview tr { page-break-inside: avoid; break-inside: avoid; }
       #pdf-preview footer { page-break-inside: avoid; break-inside: avoid; }
-      #pdf-preview > div { font-size: 10pt !important; line-height: 1.3 !important; }
-      #pdf-preview .letter-logo-row { margin-bottom: 8pt !important; }
+      #pdf-preview > div { font-size: 10pt !important; line-height: 1.25 !important; }
+      #pdf-preview .letter-logo-row { margin-bottom: 6pt !important; }
       #pdf-preview .letter-logo-slot { width: 32mm !important; height: 18mm !important; }
       #pdf-preview .letter-logo-slot img { max-width: 32mm !important; max-height: 18mm !important; }
-      #pdf-preview .letter-body { margin-top: 5mm !important; }
-      #pdf-preview .letter-body ol { margin-bottom: 6pt !important; }
-      #pdf-preview .letter-body ol li { margin-top: 2pt !important; }
-      #pdf-preview .letter-body .schedule-block { margin-bottom: 6pt !important; }
+      #pdf-preview .letter-body { margin-top: 4mm !important; }
+      #pdf-preview .letter-body ol { margin-bottom: 4pt !important; }
+      #pdf-preview .letter-body ol li { margin-top: 1pt !important; }
+      #pdf-preview .letter-body .schedule-block { margin-bottom: 4pt !important; }
       #pdf-preview .preview-recipient-table,
       #pdf-preview .preview-page-controls,
       #pdf-preview .recipient-intro,
       #pdf-preview > footer { display: none !important; }
       #pdf-preview .print-recipient-pages { display: block !important; }
       #pdf-preview .print-recipient-page + .print-recipient-page { page-break-before: always; break-before: page; }
-      #pdf-preview .print-recipient-page { font-size: 11pt !important; line-height: 1.3 !important; }
-      #pdf-preview .print-recipient-page table { table-layout: fixed; font-size: 12pt !important; }
+      #pdf-preview .print-recipient-page { width: 100% !important; max-width: 100% !important; font-size: 10pt !important; line-height: 1.2 !important; }
+      #pdf-preview .print-recipient-page table { width: 100% !important; max-width: 100% !important; table-layout: fixed !important; font-size: 10pt !important; }
       #pdf-preview .print-recipient-page th,
-      #pdf-preview .print-recipient-page td { height: 8mm !important; padding: 4pt 3pt !important; vertical-align: middle !important; }
-      #pdf-preview .print-recipient-page th { padding: 4pt 3pt !important; vertical-align: middle !important; }
+      #pdf-preview .print-recipient-page td { box-sizing: border-box !important; height: auto !important; min-height: 7mm !important; padding: 2pt !important; vertical-align: middle !important; overflow-wrap: anywhere !important; }
       #pdf-preview .print-signature { page-break-inside: avoid; break-inside: avoid; }
       #pdf-preview .letter-signature { width: 100% !important; margin-top: 8pt !important; text-align: center !important; font-size: 12pt !important; line-height: 1.35 !important; }
-      #pdf-preview .signature-space { height: 25mm !important; }
+      #pdf-preview .signature-space { height: 20mm !important; }
     }
     .print-recipient-pages { display: none; }
   </style>
@@ -237,7 +236,7 @@
       { src: 'logo_garuda.png', alt: 'Logo Garuda Pancasila', format: 'image/png', pdfFormat: 'PNG' },
       { src: 'logo_kemensos.jpg', alt: 'Logo Kementerian Sosial', format: 'image/jpeg', pdfFormat: 'JPEG' }
     ];
-    const FIRST_PRINT_PAGE_RECIPIENTS = 8;
+    const FIRST_PRINT_PAGE_RECIPIENTS = 16;
     const RECIPIENTS_PER_PRINT_PAGE = 25;
     let letterLogosPromise = null;
     let previewAllBeforePrint = false;
