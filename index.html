@@ -141,7 +141,9 @@
             <button id="failed-report-menu-button" type="button" onclick="navigateMenu('failed')" class="w-full text-left px-3 py-2 rounded text-xs hover:bg-slate-800 transition">Laporan Gagal Bayar</button>
           </div>
           <button id="upload-data-menu-button" type="button" onclick="navigateMenu('upload')" class="hidden w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">Upload Data</button>
+          <button id="beneficiary-search-menu-button" type="button" onclick="navigateMenu('beneficiary-search')" class="hidden w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">Cek Data Bansos</button>
           <button id="letter-notice-menu-button" type="button" onclick="navigateMenu('letter-notice')" class="hidden w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">Surat Pemberitahuan</button>
+          <button id="payment-schedule-menu-button" type="button" onclick="navigateMenu('payment-schedule')" class="hidden w-full text-left px-3 py-2 rounded hover:bg-slate-800 transition">Jadwal Pembayaran</button>
         </nav>
       </aside>
 
@@ -614,6 +616,11 @@
         'hidden',
         !isSuratNoticeProgram(currentProgram) || !REPORT_ROLES.has(role)
       );
+      document.getElementById('payment-schedule-menu-button').classList.toggle(
+        'hidden',
+        !isDisasterLifeProgram(currentProgram) || !REPORT_ROLES.has(role)
+      );
+      document.getElementById('beneficiary-search-menu-button').classList.toggle('hidden', role !== 'super_user');
       document.getElementById('upload-data-menu-button').classList.toggle('hidden', role !== 'super_user');
       document.getElementById('data-reset-menu-button').classList.toggle('hidden', role !== 'super_user');
       document.getElementById('user-management-menu-button').classList.toggle('hidden', role !== 'super_user');
@@ -1674,6 +1681,11 @@
         alert('Menu Surat Pemberitahuan belum tersedia untuk program yang dipilih.');
         return;
       }
+      if (page === 'payment-schedule' &&
+          (!isDisasterLifeProgram(currentProgram) || !REPORT_ROLES.has(role))) {
+        alert('Menu Jadwal Pembayaran hanya tersedia untuk Program Bantuan Bencana NTT Jaminan Hidup.');
+        return;
+      }
       if (role === 'petugas' && page !== 'daily' && page !== 'letter-notice') {
         alert('Role petugas hanya dapat mengakses menu Realisasi Harian.');
         return;
@@ -1687,7 +1699,7 @@
         alert('Role Anda tidak memiliki akses ke menu laporan.');
         return;
       }
-      if (['users', 'upload', 'data-reset'].includes(page) && role !== 'super_user') {
+      if (['users', 'upload', 'data-reset', 'beneficiary-search'].includes(page) && role !== 'super_user') {
         alert('Hanya role super_user yang dapat mengakses menu ini.');
         return;
       }
@@ -1728,7 +1740,9 @@
         'officer-realization': 'officer-report-menu-button',
         failed: 'failed-report-menu-button',
         upload: 'upload-data-menu-button',
-        'letter-notice': 'letter-notice-menu-button'
+        'beneficiary-search': 'beneficiary-search-menu-button',
+        'letter-notice': 'letter-notice-menu-button',
+        'payment-schedule': 'payment-schedule-menu-button'
       };
       Object.keys(menuButtons).forEach(menuPage => {
         document.getElementById(menuButtons[menuPage]).classList.toggle('bg-slate-800', page === menuPage);
@@ -1744,7 +1758,9 @@
         'officer-realization': ['Realisasi Petugas Bayar', `Rekap pembayaran per petugas untuk ${currentProgram}.`],
         failed: ['Laporan Gagal Bayar', 'Daftar penerima yang berstatus gagal bayar.'],
         upload: ['Upload Data', 'Unggah data hanya ke database program yang sedang dipilih.'],
-        'letter-notice': ['Surat Pemberitahuan', `Generator surat dan daftar penerima untuk ${currentProgram}.`]
+        'beneficiary-search': ['Cek Data Bansos', 'Cari penerima berdasarkan NIK atau nomor voucher di seluruh program.'],
+        'letter-notice': ['Surat Pemberitahuan', `Generator surat dan daftar penerima untuk ${currentProgram}.`],
+        'payment-schedule': ['Jadwal Pembayaran', `Jadwal penyaluran untuk ${currentProgram}.`]
       };
       setReportPage(...(titles[page] || ['Menu', '']));
       const reportContent = document.getElementById('report-page-content');
@@ -1773,6 +1789,16 @@
         document.getElementById('report-page-content').innerHTML = `
           <iframe title="Surat Pemberitahuan"
             src="${noticePage}?dashboardSessionToken=${encodeURIComponent(String(currentUser && currentUser.dashboardSessionToken || ''))}&program=${encodeURIComponent(currentProgram)}"
+            class="w-full h-[calc(100vh-220px)] min-h-[600px] border-0 rounded-lg bg-white" loading="lazy"></iframe>`;
+      } else if (page === 'payment-schedule') {
+        document.getElementById('report-page-content').innerHTML = `
+          <iframe title="Jadwal Pembayaran"
+            src="jadwal_pembayaran.html?dashboardSessionToken=${encodeURIComponent(String(currentUser && currentUser.dashboardSessionToken || ''))}&program=${encodeURIComponent(currentProgram)}"
+            class="w-full h-[calc(100vh-220px)] min-h-[600px] border-0 rounded-lg bg-white" loading="lazy"></iframe>`;
+      } else if (page === 'beneficiary-search') {
+        document.getElementById('report-page-content').innerHTML = `
+          <iframe title="Cek Data Bansos"
+            src="cek_data_bansos.html?dashboardSessionToken=${encodeURIComponent(String(currentUser && currentUser.dashboardSessionToken || ''))}"
             class="w-full h-[calc(100vh-220px)] min-h-[600px] border-0 rounded-lg bg-white" loading="lazy"></iframe>`;
       }
     }
