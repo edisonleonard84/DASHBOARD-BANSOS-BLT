@@ -225,7 +225,7 @@
           <div>
             <p class="text-xs font-medium text-slate-500">Pratinjau Dokumen PDF (A4)</p>
             <h3 id="preview-company-title" class="font-bold text-slate-800 text-sm sm:text-base truncate max-w-xs sm:max-w-md">
-              Pilih perusahaan di sebelah kiri
+              Pilih data di sebelah kiri
             </h3>
           </div>
 
@@ -240,7 +240,7 @@
               <span>Unduh PDF & Kirim WA</span>
             </button>
 
-            <button onclick="sharePDFNative()" id="btn-native-share" title="Bagikan langsung file PDF (HP/Tablet)" class="hidden sm:inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs sm:text-sm px-3 py-2.5 rounded-xl transition cursor-pointer">
+            <button id="btn-native-share" onclick="sharePDFNative()" title="Bagikan langsung file PDF (HP/Tablet)" class="hidden sm:inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs sm:text-sm px-3 py-2.5 rounded-xl transition cursor-pointer">
               <i data-lucide="share-2" class="w-4 h-4"></i>
             </button>
           </div>
@@ -525,6 +525,15 @@
     // =========================================================================
     // 2. APPLICATION STATE & CONFIGURATION
     // =========================================================================
+    const BSU_NOTICE_CONFIG = {
+      orgName: 'TIM PENYALUR BSU - WILAYAH ENDE / FLORES',
+      officeCode: 'BSU',
+      docTitle: 'PEMBERITAHUAN & DAFTAR PENERIMA BANTUAN SUBSIDI UPAH (BSU) TAHUN 2026',
+      city: 'Ende',
+      letterDate: '2026-12-16',
+      pdfNote: 'Mohon bantuan Bapak/Ibu PIC Perusahaan untuk menginformasikan kepada nama-nama pekerja/penerima di bawah ini agar segera melakukan pencairan BSU di Kantorpos terdekat / Domisili dengan membawa KTP Asli dan Kartu Kepesertaan BPJS Ketenagakerjaan. Penyaluran akan berakhir ditanggal 22 Desember 2026. Terima kasih',
+      waTemplate: `Yth. Bapak/Ibu *{PIC}*\nPIC *{PERUSAHAAN}*\nAlamat: {ALAMAT}\n\nDengan hormat,\nBersama ini kami kirimkan file PDF *Daftar Penerima Bantuan Subsidi Upah (BSU)* untuk *{PERUSAHAAN}* sebanyak *{JUMLAH} penerima*.\n\nMohon bantuannya untuk menginformasikan kepada para penerima sesuai daftar terlampir agar segera melakukan pencairan dengan membawa *KTP Asli*.\n\nPenyaluran akan berakhir ditanggal 22 Desember 2026.\n\nTerima kasih atas kerja samanya.\n_SATGAS BSU 2026_Kantor Pos Ende 86300_`
+    };
     let state = {
       companies: [],       // Merged data dari Data_pic + Database
       selectedIndex: 0,
@@ -536,19 +545,14 @@
       program: new URLSearchParams(window.location.search).get('program') || '',
       sourceName: 'Data Program BSU',
       googleSheetsUrl: 'https://script.google.com/macros/s/AKfycbwH-xVg5N_OlaE7mXnZamLhKIHI8cV343BAYL6qKdpnAwmAjFih6HpsemWxK7-6NXwCTQ/exec',
-      config: {
-        orgName: 'TIM PENYALUR BSU - WILAYAH ENDE / FLORES',
-        officeCode: 'BSU',
-        docTitle: 'PEMBERITAHUAN & DAFTAR PENERIMA BANTUAN SUBSIDI UPAH (BSU) TAHUN 2026',
-        city: 'Ende',
-        letterDate: '2026-12-16',
-        cityDate: 'Ende, 16 Desember 2026',
-        pdfNote: 'Mohon bantuan Bapak/Ibu PIC Perusahaan untuk menginformasikan kepada nama-nama pekerja/penerima di bawah ini agar segera melakukan pencairan BSU di Kantorpos terdekat / Domisili dengan membawa KTP Asli dan Kartu Kepesertaan BPJS Ketenagakerjaan. Penyaluran akan berakhir ditanggal 22 Desember 2026. Terima kasih',
-        waTemplate: `Yth. Bapak/Ibu *{PIC}*\nPIC *{PERUSAHAAN}*\nAlamat: {ALAMAT}\n\nDengan hormat,\nBersama ini kami kirimkan file PDF *Daftar Penerima Bantuan Subsidi Upah (BSU)* untuk *{PERUSAHAAN}* sebanyak *{JUMLAH} penerima*.\n\nMohon bantuannya untuk menginformasikan kepada para penerima sesuai daftar terlampir agar segera melakukan pencairan dengan membawa *KTP Asli*.\n\nPenyaluran akan berakhir ditanggal 22 Desember 2026.\n\nTerima kasih atas kerja samanya.\n_SATGAS BSU 2026_Kantor Pos Ende 86300_`
-      }
+      config: { ...BSU_NOTICE_CONFIG }
     };
     let suratSettingsLoaded = false;
     let suratSettingsLoadPromise = null;
+
+    function getDocumentPrefix() {
+      return 'BSU86300';
+    }
 
     // =========================================================================
     // 3. DATA NORMALIZATION & MERGING ENGINE
@@ -953,7 +957,7 @@
                   ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-blue-100/70 text-brand-800">${recipients.length} Rincian NIK</span>`
                   : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-slate-100 text-slate-500">Rekap KPM</span>`
                 }
-                ${hasWa 
+                ${hasWa
                   ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-emerald-50 text-emerald-700">WA: ${waFormatted}</span>`
                   : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-amber-50 text-amber-700">No. WA Kosong</span>`
                 }
@@ -1145,12 +1149,6 @@
 
       // Kotak Info Perusahaan
       const boxY = headerBottomY + 5;
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(203, 213, 225);
-      doc.setLineWidth(0.3);
-      doc.roundedRect(14, boxY, 182, 34, 2, 2, 'FD');
-
-      doc.setFontSize(9);
       const infoRows = [
         ['Nama Perusahaan', `: ${comp.perusahaan}`, true],
         ['Alamat', `: ${comp.alamat || '-'}`, false],
@@ -1158,7 +1156,12 @@
         ['No. HP / WhatsApp', `: ${formatWaDisplay(comp.noWaRaw)}`, false],
         ['Jumlah Penerima', `: ${comp.totalPenerima} Orang / KPM`, true]
       ];
+      doc.setFillColor(248, 250, 252);
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(14, boxY, 182, 34, 2, 2, 'FD');
 
+      doc.setFontSize(9);
       let curY = boxY + 6.5;
       infoRows.forEach(([label, val, isBold]) => {
         doc.setFont('helvetica', 'normal');
@@ -1269,7 +1272,7 @@
       if (!comp) return;
       try {
         const doc = await createPdfDocForCompany(comp);
-        const filename = `BSU86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+        const filename = `${getDocumentPrefix()}_${sanitizeFilename(comp.perusahaan)}.pdf`;
         doc.save(filename);
         showToast(`PDF berhasil diunduh: ${filename}`, 'success');
         return filename;
@@ -1296,7 +1299,7 @@
           const comp = companies[index];
           const doc = await createPdfDocForCompany(comp);
           const pdfBlob = doc.output('blob');
-          const safeName = `${String(index + 1).padStart(3, '0')}_BSU86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+          const safeName = `${String(index + 1).padStart(3, '0')}_${getDocumentPrefix()}_${sanitizeFilename(comp.perusahaan)}.pdf`;
           zip.file(safeName, pdfBlob);
         }
 
@@ -1304,7 +1307,7 @@
         const url = URL.createObjectURL(zipBlob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `Semua_PDF_BSU86300_${new Date().toISOString().slice(0, 10)}.zip`;
+        a.download = `Semua_PDF_${getDocumentPrefix()}_${new Date().toISOString().slice(0, 10)}.zip`;
         a.click();
         URL.revokeObjectURL(url);
         showToast(`Berhasil mengunduh ${companies.length} PDF dalam file ZIP!`, 'success');
@@ -1361,14 +1364,14 @@
       if (!comp) return;
 
       const doc = await createPdfDocForCompany(comp);
-      const filename = `BSU86300_${sanitizeFilename(comp.perusahaan)}.pdf`;
+      const filename = `${getDocumentPrefix()}_${sanitizeFilename(comp.perusahaan)}.pdf`;
       const pdfBlob = doc.output('blob');
       const file = new File([pdfBlob], filename, { type: 'application/pdf' });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({
-            title: `BSU - ${comp.perusahaan}`,
+            title: `${state.program} - ${comp.perusahaan}`,
             text: buildWaMessage(comp),
             files: [file]
           });
@@ -1753,8 +1756,8 @@
         renderCompanyList();
       });
 
-      // Muat data contoh bawaan saat pertama kali dibuka
       state.companies = buildMergedCompanies(SAMPLE_PIC_DATA, SAMPLE_DATABASE_ROWS);
+      state.sourceName = 'Data Program BSU';
       updateStats();
       renderCompanyList();
       renderPreview();

@@ -62,8 +62,7 @@
       #pdf-preview .recipient-intro,
       #pdf-preview > footer { display: none !important; }
       #pdf-preview .print-recipient-pages { display: block !important; }
-      #pdf-preview .print-recipient-page + .print-recipient-page { page-break-before: always; break-before: page; }
-      #pdf-preview .print-recipient-page { width: 100% !important; max-width: 100% !important; font-size: 10pt !important; line-height: 1.2 !important; }
+      #pdf-preview .print-recipient-page { width: 100% !important; max-width: 100% !important; font-size: 10pt !important; line-height: 1.2 !important; page-break-inside: auto; break-inside: auto; }
       #pdf-preview .print-recipient-page table { width: 100% !important; max-width: 100% !important; table-layout: fixed !important; font-size: 10pt !important; }
       #pdf-preview .print-recipient-page th,
       #pdf-preview .print-recipient-page td { box-sizing: border-box !important; height: auto !important; min-height: 7mm !important; padding: 2pt !important; vertical-align: middle !important; overflow-wrap: anywhere !important; }
@@ -81,7 +80,7 @@
         <img src="PosIND_Main%20Color.png" alt="Logo Pos Indonesia" class="h-12 w-auto rounded bg-white p-1">
         <div>
           <h1 class="text-lg font-bold sm:text-xl">BANTUAN BENCANA NTT JAMINAN HIDUP - 2026</h1>
-          <p class="text-xs text-slate-300">Surat pemberitahuan dan daftar penerima per desa/kelurahan</p>
+          <p class="text-xs text-slate-300">Surat pemberitahuan dan daftar penerima per desa/kelurahan atau kecamatan</p>
         </div>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -111,13 +110,19 @@
         <div class="space-y-3 border-b border-slate-200 bg-slate-50 p-4">
           <div>
             <h2 class="font-semibold">Daftar Desa/Kelurahan</h2>
-            <p class="mt-1 text-xs text-slate-500">Sumber: <code>db_bantuan_bencana_ntt_jaminan_hidup_2026</code>, dikelompokkan berdasarkan <code>NMDESA_DTKS</code>.</p>
+            <p class="mt-1 text-xs text-slate-500">Sumber: <code>db_bantuan_bencana_ntt_jaminan_hidup_2026</code>. Pilih Kecamatan untuk membuat surat dengan daftar penerima se-kecamatan, atau pilih Desa/Kelurahan untuk surat per desa.</p>
           </div>
-          <div class="grid gap-2 sm:grid-cols-2">
+          <div class="grid gap-2 sm:grid-cols-3">
             <label class="text-xs font-medium">
               Kabupaten
-              <select id="kabupaten-filter" onchange="renderData()" class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-2 text-sm">
+              <select id="kabupaten-filter" onchange="changeRegionFilter('kabupaten')" class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-2 text-sm">
                 <option value="">Semua Kabupaten</option>
+              </select>
+            </label>
+            <label class="text-xs font-medium">
+              Kecamatan
+              <select id="kecamatan-filter" onchange="changeRegionFilter('kecamatan')" class="mt-1 w-full rounded border border-slate-300 bg-white px-2 py-2 text-sm">
+                <option value="">Semua Kecamatan</option>
               </select>
             </label>
             <label class="text-xs font-medium">
@@ -127,7 +132,7 @@
               </select>
             </label>
           </div>
-          <input id="search-filter" type="search" oninput="renderData()" placeholder="Cari penerima, desa, atau kabupaten"
+          <input id="search-filter" type="search" oninput="renderData()" placeholder="Cari penerima, desa, kecamatan, atau kabupaten"
             class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm">
         </div>
         <div id="village-list" class="max-h-[70vh] divide-y divide-slate-100 overflow-y-auto">
@@ -139,13 +144,13 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 p-4">
           <div>
             <p class="text-xs text-slate-500">Pratinjau surat</p>
-            <h2 id="preview-village-name" class="font-semibold">Pilih desa/kelurahan</h2>
+            <h2 id="preview-village-name" class="font-semibold">Pilih desa/kelurahan atau kecamatan</h2>
           </div>
           <button type="button" id="print-current-button" onclick="printCurrentNotice()" class="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Cetak Surat</button>
         </div>
         <div class="overflow-x-auto bg-slate-200 p-3 sm:p-5">
           <article id="pdf-preview" class="a4-paper mx-auto flex min-h-[780px] w-full max-w-[680px] flex-col justify-between bg-white p-6 shadow sm:p-10">
-            <p class="my-auto text-center text-sm text-slate-500">Pilih desa/kelurahan untuk melihat pratinjau.</p>
+            <p class="my-auto text-center text-sm text-slate-500">Pilih desa/kelurahan atau kecamatan untuk melihat pratinjau.</p>
           </article>
         </div>
       </section>
@@ -236,11 +241,16 @@
       { src: 'logo_garuda.png', alt: 'Logo Garuda Pancasila', format: 'image/png', pdfFormat: 'PNG' },
       { src: 'logo_kemensos.jpg', alt: 'Logo Kementerian Sosial', format: 'image/jpeg', pdfFormat: 'JPEG' }
     ];
-    const FIRST_PRINT_PAGE_RECIPIENTS = 16;
-    const RECIPIENTS_PER_PRINT_PAGE = 25;
     let letterLogosPromise = null;
     let previewAllBeforePrint = false;
-    const state = { villages: [], selectedVillage: '', previewAllRecipients: false, settings: { ...DEFAULT_SETTINGS } };
+    const state = {
+      villages: [],
+      selectedVillage: '',
+      selectedNotice: null,
+      selectedScope: 'village',
+      previewAllRecipients: false,
+      settings: { ...DEFAULT_SETTINGS }
+    };
 
     function escapeHtml(value) {
       return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
@@ -304,40 +314,28 @@
     }
 
     function renderPrintRecipientPages(village, date) {
-      const pages = [];
       const recipients = village.recipients;
-      let offset = 0;
-      let pageIndex = 0;
-      while (offset < recipients.length) {
-        const pageSize = pageIndex === 0 ? FIRST_PRINT_PAGE_RECIPIENTS : RECIPIENTS_PER_PRINT_PAGE;
-        const pageRows = recipients.slice(offset, offset + pageSize);
-        const firstNumber = offset + 1;
-        const lastNumber = offset + pageRows.length;
-        const signature = lastNumber === recipients.length ? `
-          <footer class="print-signature letter-signature mt-3 w-full text-center text-[12px] leading-relaxed text-black">
-            ${date ? `<p>${escapeHtml(date)}</p>` : ''}
-            <p>Hormat Kami,</p>
-            <div class="signature-space h-24"></div>
-            <p class="font-semibold">${escapeHtml(state.settings.orgName || DEFAULT_SETTINGS.orgName)}</p>
-            <p>${escapeHtml(state.settings.officeCode || DEFAULT_SETTINGS.officeCode)}</p>
-          </footer>` : '';
-        pages.push(`
-          <section class="print-recipient-page text-[11px] leading-relaxed text-black">
-            <h3 class="mb-1 font-bold">Daftar Penerima Bantuan - Desa/Kel ${escapeHtml(village.name)}</h3>
-            <p class="mb-2 text-[9px]">Penerima ${firstNumber}-${lastNumber} dari ${recipients.length}</p>
-            <table class="w-full border-collapse text-[10px] leading-snug">
-              <colgroup><col style="width:5%"><col style="width:22%"><col style="width:25%"><col style="width:17%"><col style="width:16%"><col style="width:15%"></colgroup>
-              <thead class="bg-slate-800 text-left text-white">
-                <tr><th class="border px-1 py-1 text-center">No</th><th class="border px-1 py-1">NIK</th><th class="border px-1 py-1">Nama</th><th class="border px-1 py-1">Desa/Kel</th><th class="border px-1 py-1">Kec</th><th class="border px-1 py-1">Kab</th></tr>
-              </thead>
-              <tbody>${renderRecipientRows(pageRows, offset)}</tbody>
-            </table>
-            ${signature}
-          </section>`);
-        offset += pageRows.length;
-        pageIndex += 1;
-      }
-      return pages.join('');
+      const signature = `
+        <footer class="print-signature letter-signature mt-3 w-full text-center text-[12px] leading-relaxed text-black">
+          ${date ? `<p>${escapeHtml(date)}</p>` : ''}
+          <p>Hormat Kami,</p>
+          <div class="signature-space h-24"></div>
+          <p class="font-semibold">${escapeHtml(state.settings.orgName || DEFAULT_SETTINGS.orgName)}</p>
+          <p>${escapeHtml(state.settings.officeCode || DEFAULT_SETTINGS.officeCode)}</p>
+        </footer>`;
+      return `
+        <section class="print-recipient-page text-[11px] leading-relaxed text-black">
+          <h3 class="mb-1 font-bold">Daftar Penerima Bantuan - ${village.isKecamatan ? 'Kecamatan' : 'Desa/Kel'} ${escapeHtml(village.name)}</h3>
+          <p class="mb-2 text-[9px]">Penerima 1-${recipients.length} dari ${recipients.length}</p>
+          <table class="w-full border-collapse text-[10px] leading-snug">
+            <colgroup><col style="width:5%"><col style="width:22%"><col style="width:25%"><col style="width:17%"><col style="width:16%"><col style="width:15%"></colgroup>
+            <thead class="bg-slate-800 text-left text-white">
+              <tr><th class="border px-1 py-1 text-center">No</th><th class="border px-1 py-1">NIK</th><th class="border px-1 py-1">Nama</th><th class="border px-1 py-1">Desa/Kel</th><th class="border px-1 py-1">Kec</th><th class="border px-1 py-1">Kab</th></tr>
+            </thead>
+            <tbody>${renderRecipientRows(recipients, 0)}</tbody>
+          </table>
+          ${signature}
+        </section>`;
     }
 
     function showStatus(message, type) {
@@ -385,20 +383,30 @@
 
     function getFilteredVillages() {
       const kabupaten = normalizeKey(document.getElementById('kabupaten-filter').value);
+      const selectedKecamatan = document.getElementById('kecamatan-filter').value;
+      const kecamatanPair = selectedKecamatan ? JSON.parse(selectedKecamatan) : [];
       const search = normalizeKey(document.getElementById('search-filter').value);
       return state.villages.filter(village => {
         if (kabupaten && !village.recipients.some(row => normalizeKey(row.kab) === kabupaten)) return false;
+        if (kecamatanPair.length &&
+            !village.recipients.some(row =>
+              normalizeKey(row.kab) === normalizeKey(kecamatanPair[0]) &&
+              normalizeKey(row.kec) === normalizeKey(kecamatanPair[1]))) return false;
         if (!search) return true;
         return normalizeKey(village.name).includes(search) || village.recipients.some(row =>
-          normalizeKey(row.nama).includes(search) || normalizeKey(row.kab).includes(search)
+          normalizeKey(row.nama).includes(search) ||
+          normalizeKey(row.kab).includes(search) ||
+          normalizeKey(row.kec).includes(search)
         );
       });
     }
 
     function updateFilters() {
       const kabupatenSelect = document.getElementById('kabupaten-filter');
+      const kecamatanSelect = document.getElementById('kecamatan-filter');
       const villageSelect = document.getElementById('village-filter');
       const currentKabupaten = kabupatenSelect.value;
+      const currentKecamatan = kecamatanSelect.value;
       const currentVillage = villageSelect.value;
       const counties = Array.from(new Set(state.villages.flatMap(village =>
         village.recipients.map(row => row.kab).filter(Boolean)
@@ -407,14 +415,70 @@
       counties.forEach(county => kabupatenSelect.add(new Option(county, county)));
       kabupatenSelect.value = counties.includes(currentKabupaten) ? currentKabupaten : '';
 
+      const selectedKabupaten = normalizeKey(kabupatenSelect.value);
+      const kecamatanPairs = new Map();
+      state.villages.forEach(village => village.recipients.forEach(row => {
+        const kabupaten = String(row.kab || '').trim();
+        const kecamatan = String(row.kec || '').trim();
+        if (!kecamatan || (selectedKabupaten && normalizeKey(kabupaten) !== selectedKabupaten)) return;
+        const value = JSON.stringify([kabupaten, kecamatan]);
+        if (!kecamatanPairs.has(value)) {
+          kecamatanPairs.set(value, { kabupaten, kecamatan });
+        }
+      }));
+      const sortedKecamatanPairs = Array.from(kecamatanPairs.entries())
+        .sort((left, right) =>
+          left[1].kecamatan.localeCompare(right[1].kecamatan, 'id') ||
+          left[1].kabupaten.localeCompare(right[1].kabupaten, 'id')
+        );
+      kecamatanSelect.replaceChildren(new Option('Semua Kecamatan', ''));
+      sortedKecamatanPairs.forEach(([value, pair]) => {
+        const label = selectedKabupaten
+          ? pair.kecamatan
+          : `${pair.kecamatan} - ${pair.kabupaten || 'Kabupaten tidak tercatat'}`;
+        kecamatanSelect.add(new Option(label, value));
+      });
+      kecamatanSelect.value = kecamatanPairs.has(currentKecamatan) ? currentKecamatan : '';
+
       const villages = getFilteredVillages();
       villageSelect.replaceChildren(new Option('Semua Desa/Kelurahan', ''));
       villages.forEach(village => villageSelect.add(new Option(village.name, village.name)));
       villageSelect.value = villages.some(village => village.name === currentVillage) ? currentVillage : '';
     }
 
+    function buildKecamatanNotice() {
+      const selectedPair = document.getElementById('kecamatan-filter').value;
+      if (!selectedPair) return null;
+      const [kabupaten, kecamatan] = JSON.parse(selectedPair);
+      const recipients = state.villages.flatMap(village => village.recipients)
+        .filter(row =>
+          normalizeKey(row.kab) === normalizeKey(kabupaten) &&
+          normalizeKey(row.kec) === normalizeKey(kecamatan)
+        )
+        .sort((left, right) =>
+          left.desa.localeCompare(right.desa, 'id') ||
+          left.nama.localeCompare(right.nama, 'id')
+        );
+      if (!recipients.length) return null;
+      return { name: kecamatan, kabupaten, isKecamatan: true, recipients };
+    }
+
+    function changeRegionFilter(level) {
+      const kecamatanSelect = document.getElementById('kecamatan-filter');
+      if (level === 'kabupaten') kecamatanSelect.value = '';
+      document.getElementById('village-filter').value = '';
+      state.selectedVillage = '';
+      state.previewAllRecipients = false;
+      state.selectedScope = level === 'kecamatan' && kecamatanSelect.value ? 'kecamatan' : 'village';
+      renderData();
+    }
+
     function selectFilteredVillage() {
       state.selectedVillage = document.getElementById('village-filter').value;
+      state.selectedScope = state.selectedVillage || !document.getElementById('kecamatan-filter').value
+        ? 'village'
+        : 'kecamatan';
+      state.previewAllRecipients = false;
       renderData();
     }
 
@@ -422,11 +486,13 @@
       const heading = document.getElementById('preview-village-name');
       const preview = document.getElementById('pdf-preview');
       if (!village) {
-        heading.textContent = 'Pilih desa/kelurahan';
-        preview.innerHTML = '<p class="my-auto text-center text-sm text-slate-500">Pilih desa/kelurahan untuk melihat pratinjau.</p>';
+        heading.textContent = 'Pilih desa/kelurahan atau kecamatan';
+        preview.innerHTML = '<p class="my-auto text-center text-sm text-slate-500">Pilih desa/kelurahan atau kecamatan untuk melihat pratinjau.</p>';
         return;
       }
-      heading.textContent = village.name;
+      heading.textContent = village.isKecamatan
+        ? `Surat untuk ${village.name} · ${village.recipients.length.toLocaleString('id-ID')} penerima`
+        : village.name;
       const previewLimit = 50;
       const visibleRecipients = state.previewAllRecipients
         ? village.recipients
@@ -441,7 +507,7 @@
             <h3 class="font-bold">${escapeHtml(state.settings.docTitle || DEFAULT_SETTINGS.docTitle)}</h3>
             <div class="w-40 shrink-0">
               <p class="font-bold">KEPADA :</p>
-              <p class="mt-2 font-semibold">Yth. Bpk / Ibu<br>Kel / Desa ${escapeHtml(village.name)}<br>di -<br>Tempat</p>
+              <p class="mt-2 font-semibold">Yth. Bpk / Ibu<br>${village.isKecamatan ? 'Camat' : 'Kel / Desa'} ${escapeHtml(village.name)}<br>di -<br>Tempat</p>
             </div>
           </div>
           <section class="letter-body mt-8">
@@ -489,9 +555,15 @@
       updateFilters();
       const filtered = getFilteredVillages();
       const selectedByFilter = document.getElementById('village-filter').value;
-      const selectedName = selectedByFilter || state.selectedVillage;
-      const selected = filtered.find(village => normalizeKey(village.name) === normalizeKey(selectedName)) || filtered[0];
-      state.selectedVillage = selected ? selected.name : '';
+      let selected;
+      if (state.selectedScope === 'kecamatan' && document.getElementById('kecamatan-filter').value) {
+        selected = buildKecamatanNotice();
+      } else {
+        const selectedName = selectedByFilter || state.selectedVillage;
+        selected = filtered.find(village => normalizeKey(village.name) === normalizeKey(selectedName)) || filtered[0];
+      }
+      state.selectedNotice = selected || null;
+      state.selectedVillage = selected && !selected.isKecamatan ? selected.name : '';
       document.getElementById('village-list').innerHTML = filtered.length
         ? filtered.map(village => `
           <button type="button" onclick="chooseVillage('${encodeURIComponent(village.name)}')" class="block w-full px-4 py-3 text-left hover:bg-blue-50 ${selected && selected.name === village.name ? 'border-l-4 border-blue-600 bg-blue-50' : ''}">
@@ -506,6 +578,7 @@
 
     function chooseVillage(encodedName) {
       state.selectedVillage = decodeURIComponent(encodedName);
+      state.selectedScope = 'village';
       state.previewAllRecipients = false;
       document.getElementById('village-filter').value = state.selectedVillage;
       renderData();
@@ -615,7 +688,12 @@
       pdf.text('KEPADA :', 137, 35);
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(9);
-      pdf.text(['Yth. Bpk / Ibu', `Kel / Desa ${village.name}`, 'di -', 'Tempat'], 137, 42);
+      pdf.text([
+        'Yth. Bpk / Ibu',
+        `${village.isKecamatan ? 'Camat' : 'Kel / Desa'} ${village.name}`,
+        'di -',
+        'Tempat'
+      ], 137, 42);
 
       let contentY = 70;
       pdf.setFont('helvetica', 'normal');
@@ -700,7 +778,7 @@
           pdf.text(state.settings.docTitle || DEFAULT_SETTINGS.docTitle, 14, 29);
           pdf.setFont('helvetica', 'normal');
           pdf.setFontSize(8);
-          pdf.text(`Daftar penerima - Desa/Kel ${village.name}`, 14, 34);
+          pdf.text(`Daftar penerima - ${village.isKecamatan ? 'Kecamatan' : 'Desa/Kel'} ${village.name}`, 14, 34);
         }
       };
       pdf.autoTable({ ...tableOptions, startY: contentY, body: tableBody });
@@ -722,13 +800,14 @@
     }
 
     function printCurrentNotice() {
-      const village = state.villages.find(item => normalizeKey(item.name) === normalizeKey(state.selectedVillage));
+      const village = state.selectedNotice;
       if (!village) {
-        showStatus('Pilih desa/kelurahan terlebih dahulu sebelum mencetak surat.', 'error');
+        showStatus('Pilih desa/kelurahan atau kecamatan terlebih dahulu sebelum mencetak surat.', 'error');
         return;
       }
       try {
-        showStatus(`Membuka dialog cetak untuk Desa/Kelurahan ${village.name}...`, 'info');
+        const destination = village.isKecamatan ? `Kecamatan ${village.name}` : `Desa/Kelurahan ${village.name}`;
+        showStatus(`Membuka dialog cetak untuk ${destination}...`, 'info');
         window.print();
       } catch (error) {
         showStatus(`Gagal membuka dialog cetak: ${error.message}`, 'error');
@@ -772,6 +851,8 @@
         if (!Array.isArray(payload.dbRows)) throw new Error('Respons database tidak berisi daftar penerima.');
         state.villages = buildVillages(payload.dbRows);
         state.selectedVillage = state.villages.length ? state.villages[0].name : '';
+        state.selectedScope = 'village';
+        state.previewAllRecipients = false;
         renderData();
         const missingVillageCount = payload.dbRows.filter(row => !String(row.desa || '').trim()).length;
         if (!payload.dbRows.length) {
@@ -786,6 +867,7 @@
       } catch (error) {
         state.villages = [];
         state.selectedVillage = '';
+        state.selectedScope = 'village';
         renderData();
         showStatus(`Gagal memuat data: ${error.message}`, 'error');
       }
