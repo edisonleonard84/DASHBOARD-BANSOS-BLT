@@ -198,7 +198,7 @@
           <label class="mt-3 block text-sm">Lokasi Penyaluran
             <textarea id="setting-distribution-location" rows="2" maxlength="300" class="mt-1 w-full rounded border border-slate-300 px-3 py-2"></textarea>
           </label>
-          <p class="mt-2 text-xs text-slate-500">Klik Simpan untuk menyimpan jadwal ke tab pengaturan_surat pada Google Sheets database program.</p>
+          <p class="mt-2 text-xs text-slate-500">Tanggal dan lokasi per Danom/Kelurahan diambil dari menu Jadwal Pembayaran. Nilai di sini menjadi jadwal bawaan untuk wilayah yang belum memiliki jadwal tersimpan.</p>
         </div>
         <label class="block text-sm">Keterangan / isi pemberitahuan
           <textarea id="setting-note" rows="4" maxlength="5000" required class="mt-1 w-full rounded border border-slate-300 px-3 py-2"></textarea>
@@ -245,6 +245,7 @@
     let previewAllBeforePrint = false;
     const state = {
       villages: [],
+      paymentSchedules: [],
       selectedVillage: '',
       selectedNotice: null,
       selectedScope: 'village',
@@ -371,6 +372,7 @@
         if (!groups.has(key)) groups.set(key, { name: village, recipients: [] });
         groups.get(key).recipients.push({
           desa: village,
+          kodeDanom: String(row.kodeDanom || '').trim(),
           kab: String(row.kab || '').trim(),
           kec: String(row.kec || '').trim(),
           alamat: String(row.alamat || '').trim(),
@@ -463,6 +465,83 @@
       return { name: kecamatan, kabupaten, isKecamatan: true, recipients };
     }
 
+    function scheduleRecordKey(kodeDanom, kelurahan) {
+      return JSON.stringify([normalizeKey(kodeDanom), normalizeKey(kelurahan)]);
+    }
+
+    function getNoticeScheduleEntries(village) {
+      if (!village || !village.recipients.length) return [];
+      const savedSchedules = new Map(state.paymentSchedules.map(schedule => [
+        scheduleRecordKey(schedule.kodeDanom, schedule.kelurahan),
+        schedule
+      ]));
+      const regionSchedules = new Map();
+      village.recipients.forEach(recipient => {
+        const kodeDanom = recipient.kodeDanom;
+        const desa = recipient.desa || village.name;
+        const key = scheduleRecordKey(kodeDanom, desa);
+        if (regionSchedules.has(key)) return;
+        const saved = savedSchedules.get(key);
+        const date = saved
+          ? String(saved.date || '').trim()
+          : String(state.settings.distributionDate || '').trim();
+        const location = saved
+          ? String(saved.location || '').trim()
+          : String(state.settings.distributionLocation || '').trim();
+        const time = String(state.settings.distributionTime || DEFAULT_SETTINGS.distributionTime).trim();
+        const scheduleKey = JSON.stringify([date, time, location]);
+        if (!regionSchedules.has(scheduleKey)) {
+          regionSchedules.set(scheduleKey, {
+            date,
+            time,
+            location,
+            regions: new Set()
+          });
+        }
+        const entry = regionSchedules.get(scheduleKey);
+        const region = [kodeDanom ? `Danom ${kodeDanom}` : '', desa].filter(Boolean).join(' · ');
+        if (region) entry.regions.add(region);
+      });
+      return Array.from(regionSchedules.values()).sort((left, right) =>
+        left.date.localeCompare(right.date) ||
+        left.location.localeCompare(right.location, 'id')
+      );
+    }
+
+    function renderScheduleNotice(village) {
+      const entries = getNoticeScheduleEntries(village);
+      if (entries.length <= 1) {
+        const entry = entries[0] || {
+          date: state.settings.distributionDate,
+          time: state.settings.distributionTime,
+          location: state.settings.distributionLocation
+        };
+        return `
+          <p>Hari / Tanggal</p><p>:</p><p>${escapeHtml(formatScheduleDate(entry.date) || '................................')}</p>
+          <p>Pukul</p><p>:</p><p>${escapeHtml(formatScheduleTime(entry.time))}</p>
+          <p>Lokasi Penyaluran</p><p>:</p><p class="whitespace-pre-line">${escapeHtml(entry.location || '................................')}</p>`;
+      }
+      return entries.map(entry => {
+        const regions = Array.from(entry.regions).join(', ');
+        const details = [
+          formatScheduleDate(entry.date) || 'Tanggal belum ditentukan',
+          formatScheduleTime(entry.time),
+          entry.location || 'Lokasi belum ditentukan'
+        ];
+        return `<p class="col-span-3"><span class="font-semibold">${escapeHtml(regions || 'Jadwal wilayah')}</span>: ${escapeHtml(details.join(' · '))}</p>`;
+      }).join('');
+    }
+
+    function formatScheduleNoticeLine(entry) {
+      const regions = Array.from(entry.regions).join(', ');
+      const details = [
+        formatScheduleDate(entry.date) || 'Tanggal belum ditentukan',
+        formatScheduleTime(entry.time),
+        entry.location || 'Lokasi belum ditentukan'
+      ];
+      return `${regions ? `${regions}: ` : ''}${details.join(' | ')}`;
+    }
+
     function changeRegionFilter(level) {
       const kecamatanSelect = document.getElementById('kecamatan-filter');
       if (level === 'kabupaten') kecamatanSelect.value = '';
@@ -518,9 +597,7 @@
             </ol>
             <div class="schedule-block mb-3 grid grid-cols-[130px_10px_1fr] gap-x-1 gap-y-0.5">
               <p class="col-span-3 font-bold underline underline-offset-2">Jadwal Penyaluran</p>
-              <p>Hari / Tanggal</p><p>:</p><p>${escapeHtml(formatScheduleDate(state.settings.distributionDate) || '................................')}</p>
-              <p>Pukul</p><p>:</p><p>${escapeHtml(formatScheduleTime(state.settings.distributionTime || DEFAULT_SETTINGS.distributionTime))}</p>
-              <p>Lokasi Penyaluran</p><p>:</p><p class="whitespace-pre-line">${escapeHtml(state.settings.distributionLocation || DEFAULT_SETTINGS.distributionLocation)}</p>
+              ${renderScheduleNotice(village)}
             </div>
             <p class="recipient-intro mb-2">Berikut adalah daftar penerima Bantuan Bencana NTT Jaminan Hidup untuk Bapak/Ibu/Sdr/i:</p>
             ${village.recipients.length > previewLimit ? `
@@ -632,6 +709,32 @@
       return letterLogosPromise;
     }
 
+    function drawPdfContinuationHeader(pdf, logos, village) {
+      const logoSlots = [18, 92.5, 167];
+      logos.forEach((logo, index) => {
+        const maxWidth = 25;
+        const maxHeight = 17;
+        const scale = Math.min(maxWidth / logo.width, maxHeight / logo.height);
+        const width = logo.width * scale;
+        const height = logo.height * scale;
+        pdf.addImage(
+          logo.data,
+          logo.format,
+          logoSlots[index] + (maxWidth - width) / 2,
+          4 + (maxHeight - height) / 2,
+          width,
+          height,
+          `letter-logo-${index}`
+        );
+      });
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(9);
+      pdf.text(state.settings.docTitle || DEFAULT_SETTINGS.docTitle, 14, 29);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(8);
+      pdf.text(`Daftar penerima - ${village.isKecamatan ? 'Kecamatan' : 'Desa/Kel'} ${village.name}`, 14, 34);
+    }
+
     function yieldToBrowser() {
       return new Promise(resolve => window.setTimeout(resolve, 0));
     }
@@ -715,23 +818,47 @@
       pdf.line(14, contentY + 0.8, 14 + pdf.getTextWidth(scheduleTitle), contentY + 0.8);
       contentY += 6;
       pdf.setFont('helvetica', 'normal');
-      [
-        ['Hari / Tanggal', formatScheduleDate(state.settings.distributionDate) || '................................'],
-        ['Pukul', formatScheduleTime(state.settings.distributionTime || DEFAULT_SETTINGS.distributionTime)],
-        ['Lokasi Penyaluran', state.settings.distributionLocation || DEFAULT_SETTINGS.distributionLocation]
-      ].forEach(([label, value]) => {
-        const valueLines = String(value).split(/\r?\n/)
-          .flatMap(line => pdf.splitTextToSize(line, 136));
-        pdf.text(label, 14, contentY);
-        pdf.text(':', 55, contentY);
-        pdf.text(valueLines, 60, contentY);
-        contentY += valueLines.length * 4.5 + 1;
-      });
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const ensurePdfSpace = height => {
+        if (contentY + height <= pageHeight - 15) return;
+        pdf.addPage();
+        drawPdfContinuationHeader(pdf, logos, village);
+        contentY = 42;
+      };
+      const scheduleEntries = getNoticeScheduleEntries(village);
+      if (scheduleEntries.length <= 1) {
+        const entry = scheduleEntries[0] || {
+          date: state.settings.distributionDate,
+          time: state.settings.distributionTime,
+          location: state.settings.distributionLocation
+        };
+        [
+          ['Hari / Tanggal', formatScheduleDate(entry.date) || '................................'],
+          ['Pukul', formatScheduleTime(entry.time)],
+          ['Lokasi Penyaluran', entry.location || '................................']
+        ].forEach(([label, value]) => {
+          const valueLines = String(value).split(/\r?\n/)
+            .flatMap(line => pdf.splitTextToSize(line, 136));
+          ensurePdfSpace(Math.max(1, valueLines.length) * 4.5 + 2);
+          pdf.text(label, 14, contentY);
+          pdf.text(':', 55, contentY);
+          pdf.text(valueLines, 60, contentY);
+          contentY += valueLines.length * 4.5 + 1;
+        });
+      } else {
+        scheduleEntries.forEach(entry => {
+          const lines = pdf.splitTextToSize(formatScheduleNoticeLine(entry), 182);
+          ensurePdfSpace(lines.length * 4.5 + 2);
+          pdf.text(lines, 14, contentY);
+          contentY += lines.length * 4.5 + 1;
+        });
+      }
       contentY += 3;
       const tableIntro = pdf.splitTextToSize(
         'Berikut adalah daftar penerima Bantuan Bencana NTT Jaminan Hidup untuk Bapak/Ibu/Sdr/i:',
         182
       );
+      ensurePdfSpace(tableIntro.length * 4.5 + 65);
       pdf.text(tableIntro, 14, contentY);
       contentY += tableIntro.length * 4.5 + 2;
       const tableBody = village.recipients.map((row, index) => [
@@ -756,29 +883,7 @@
         margin: { top: 38, bottom: 58, left: 14, right: 14 },
         didDrawPage: data => {
           if (data.pageNumber === 1) return;
-          const logoSlots = [18, 92.5, 167];
-          logos.forEach((logo, index) => {
-            const maxWidth = 25;
-            const maxHeight = 17;
-            const scale = Math.min(maxWidth / logo.width, maxHeight / logo.height);
-            const width = logo.width * scale;
-            const height = logo.height * scale;
-            pdf.addImage(
-              logo.data,
-              logo.format,
-              logoSlots[index] + (maxWidth - width) / 2,
-              4 + (maxHeight - height) / 2,
-              width,
-              height,
-              `letter-logo-${index}`
-            );
-          });
-          pdf.setFont('helvetica', 'bold');
-          pdf.setFontSize(9);
-          pdf.text(state.settings.docTitle || DEFAULT_SETTINGS.docTitle, 14, 29);
-          pdf.setFont('helvetica', 'normal');
-          pdf.setFontSize(8);
-          pdf.text(`Daftar penerima - ${village.isKecamatan ? 'Kecamatan' : 'Desa/Kel'} ${village.name}`, 14, 34);
+          drawPdfContinuationHeader(pdf, logos, village);
         }
       };
       pdf.autoTable({ ...tableOptions, startY: contentY, body: tableBody });
@@ -847,8 +952,13 @@
     async function loadRecipients() {
       showStatus('Memuat data dari database program...', 'info');
       try {
-        const payload = await requestApi('suratGetData');
+        const [payload, schedulePayload] = await Promise.all([
+          requestApi('suratGetData'),
+          requestApi('paymentScheduleGet')
+        ]);
         if (!Array.isArray(payload.dbRows)) throw new Error('Respons database tidak berisi daftar penerima.');
+        if (!Array.isArray(schedulePayload.schedules)) throw new Error('Respons server tidak berisi jadwal pembayaran.');
+        state.paymentSchedules = schedulePayload.schedules;
         state.villages = buildVillages(payload.dbRows);
         state.selectedVillage = state.villages.length ? state.villages[0].name : '';
         state.selectedScope = 'village';

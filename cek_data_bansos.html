@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cek Data Bansos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./config.js"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+  <header class="bg-slate-900 text-white">
+    <div class="mx-auto max-w-5xl px-4 py-4">
+      <p class="text-xs font-semibold uppercase tracking-wide text-blue-300">Akses lintas program</p>
+      <h1 class="mt-1 text-xl font-bold sm:text-2xl">Cek Data Bansos</h1>
+      <p class="mt-1 text-xs text-slate-300">Pencarian data penerima berdasarkan NIK atau nomor voucher.</p>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-5xl space-y-4 px-4 py-5">
+    <p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      Menu ini menampilkan data pribadi penerima dan hanya dapat digunakan oleh akun super_user.
+    </p>
+    <p id="page-status" class="hidden rounded-lg border px-4 py-3 text-sm" role="status" aria-live="polite"></p>
+
+    <section class="rounded-lg border border-slate-300 bg-white p-4 shadow-sm">
+      <form id="search-form" class="flex flex-wrap items-end gap-2">
+        <label for="search-identifier" class="min-w-0 flex-1 text-xs font-medium text-slate-600">
+          NIK atau Nomor Voucher
+          <input id="search-identifier" type="search" autocomplete="off" required
+            placeholder="Masukkan NIK 16 digit atau nomor voucher"
+            class="mt-1 w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800">
+        </label>
+        <button id="search-button" type="submit"
+          class="rounded bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
+          Cari
+        </button>
+      </form>
+    </section>
+
+    <section id="results-section" class="hidden space-y-3">
+      <h2 id="results-heading" class="font-semibold"></h2>
+      <div id="results-list" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = window.APP_CONFIG && window.APP_CONFIG.API_URL;
+    const SESSION_TOKEN = new URLSearchParams(location.search).get('dashboardSessionToken') || '';
+    const state = { identifier: '', results: [] };
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[character]));
+    }
+
+    function showStatus(message, type) {
+      const status = document.getElementById('page-status');
+      const styles = {
+        info: 'border-blue-200 bg-blue-50 text-blue-800',
+        success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        error: 'border-red-200 bg-red-50 text-red-800'
+      };
+      status.className = `rounded-lg border px-4 py-3 text-sm ${styles[type]}`;
+      status.textContent = message;
+      status.classList.remove('hidden');
+    }
+
+    async function requestApi(action, extra = {}) {
+      if (!API_URL) throw new Error('Alamat API belum dikonfigurasi.');
+      if (!SESSION_TOKEN) throw new Error('Buka menu ini dari dashboard setelah login.');
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, dashboardSessionToken: SESSION_TOKEN, ...extra })
+      });
+      if (!response.ok) throw new Error(`Permintaan server gagal (HTTP ${response.status}).`);
+      const result = await response.json();
+      if (result.status !== 'success') throw new Error(result.message || `Gagal menjalankan ${action}.`);
+      return result;
+    }
+
+    function renderDetails(record) {
+      const details = [
+        ['Program', record.program],
+        ['Status Voucher', record.statusVoucher],
+        ['Kode Batch', record.kodeBatch],
+        ['Kode SI', record.kodeSi],
+        ['Akhir Masa Bayar', record.akhirMasaBayar],
+        ['Tanggal Blokir', record.tanggalBlokir],
+        ['Nama Penerima', record.nama],
+        ['NIK', record.nik],
+        ['Nomor Voucher', record.voucher],
+        ['Status Bayar', record.statusBayar],
+        ['Nominal', record.nominal],
+        ['Alamat KTP', record.alamatKtp],
+        ['Alamat Domisili', record.alamatDomisili],
+        ['Alamat Data Penerima', record.alamatDtks],
+        ['Desa / Kecamatan / Kabupaten / Provinsi',
+          [record.desa, record.kecamatan, record.kabupaten, record.provinsi].filter(Boolean).join(', ')],
+        ['Lokasi Penerima', record.lokasiPenerima],
+        ['Koordinat', [record.latitude, record.longitude].filter(Boolean).join(', ')],
+        ['Lokasi Bayar', record.lokasiBayar]
+      ];
+      return `<dl class="grid gap-x-5 sm:grid-cols-2">${details.map(([label, value]) => `
+        <div class="grid grid-cols-[minmax(8rem,0.8fr)_minmax(0,1.2fr)] gap-2 border-b border-slate-200 py-2 text-sm">
+          <dt class="font-medium text-slate-600">${escapeHtml(label)}</dt>
+          <dd class="whitespace-pre-line break-words font-semibold text-slate-800">${escapeHtml(value || '-')}</dd>
+        </div>`).join('')}</dl>`;
+    }
+
+    function renderMediaPanel(index, type, label, available) {
+      const containerId = `media-${index}-${type}`;
+      const button = available
+        ? `<button type="button" onclick="loadBeneficiaryMedia(${index}, '${type}')"
+             class="rounded border border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50">
+             Tampilkan ${label}
+           </button>`
+        : '<span class="text-xs text-slate-500">Tidak tersedia</span>';
+      return `
+        <section class="rounded border border-slate-200 bg-white p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-sm font-semibold">${label}</h4>
+            ${button}
+          </div>
+          <div id="${containerId}" class="mt-2 flex min-h-16 items-center justify-center rounded bg-slate-50 p-2 text-center text-xs text-slate-500">
+            ${available ? 'Klik tombol untuk memuat file dari Drive.' : 'File belum tersedia pada data program.'}
+          </div>
+        </section>`;
+    }
+
+    function renderResults() {
+      const section = document.getElementById('results-section');
+      const heading = document.getElementById('results-heading');
+      const list = document.getElementById('results-list');
+      section.classList.remove('hidden');
+      heading.textContent = `${state.results.length.toLocaleString('id-ID')} data ditemukan`;
+      if (!state.results.length) {
+        list.innerHTML = '<p class="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-500">Tidak ada data penerima yang cocok di program mana pun.</p>';
+        return;
+      }
+      list.innerHTML = state.results.map((record, index) => `
+        <article class="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+          <header class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+            <h3 class="font-semibold">${escapeHtml(record.nama || 'Penerima')}</h3>
+            <p class="mt-1 text-xs text-slate-500">${escapeHtml(record.program)}</p>
+          </header>
+          <div class="space-y-4 p-4">
+            ${renderDetails(record)}
+            <div class="grid gap-3 md:grid-cols-2">
+              ${renderMediaPanel(index, 'KPM', 'Foto Penerima', record.hasKpmPhoto)}
+              ${renderMediaPanel(index, 'KTP', 'KTP Penerima', record.hasKtpPhoto)}
+            </div>
+          </div>
+        </article>`).join('');
+    }
+
+    async function searchBeneficiaries(event) {
+      event.preventDefault();
+      const button = document.getElementById('search-button');
+      const identifier = document.getElementById('search-identifier').value.trim();
+      if (!identifier) return;
+      button.disabled = true;
+      button.textContent = 'Mencari...';
+      document.getElementById('results-section').classList.add('hidden');
+      showStatus('Mencari penerima di seluruh program...', 'info');
+      try {
+        const result = await requestApi('searchBeneficiaryAcrossPrograms', { identifier });
+        if (!Array.isArray(result.results)) throw new Error('Respons pencarian tidak berisi daftar hasil.');
+        state.identifier = identifier;
+        state.results = result.results;
+        renderResults();
+        showStatus(
+          result.results.length
+            ? `${result.results.length.toLocaleString('id-ID')} data ditemukan berdasarkan ${result.searchedBy || 'pencarian'}.`
+            : 'Data penerima tidak ditemukan.',
+          result.results.length ? 'success' : 'info'
+        );
+      } catch (error) {
+        state.results = [];
+        showStatus(`Pencarian gagal: ${error.message || 'Terjadi kesalahan.'}`, 'error');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Cari';
+      }
+    }
+
+    async function loadBeneficiaryMedia(index, type) {
+      const record = state.results[index];
+      if (!record) throw new Error('Data penerima tidak ditemukan pada hasil pencarian.');
+      const container = document.getElementById(`media-${index}-${type}`);
+      const button = container.parentElement.querySelector('button');
+      button.disabled = true;
+      container.textContent = `Memuat ${type === 'KPM' ? 'foto penerima' : 'KTP'}...`;
+      try {
+        const result = await requestApi('getBeneficiaryMedia', {
+          program: record.program,
+          rowIndex: record.rowIndex,
+          identifier: state.identifier,
+          type
+        });
+        if (!result.media || !result.media.dataUrl || !result.media.mimeType) {
+          throw new Error('Server tidak mengirimkan file yang valid.');
+        }
+        container.replaceChildren();
+        if (result.media.mimeType === 'application/pdf') {
+          const link = document.createElement('a');
+          link.href = result.media.dataUrl;
+          link.download = `${type}_Penerima.pdf`;
+          link.textContent = `Buka / unduh ${type === 'KPM' ? 'foto penerima' : 'KTP'} (PDF)`;
+          link.className = 'text-sm font-semibold text-blue-700 underline';
+          container.appendChild(link);
+        } else {
+          const image = document.createElement('img');
+          image.src = result.media.dataUrl;
+          image.alt = type === 'KPM' ? `Foto penerima ${record.nama || ''}` : `KTP penerima ${record.nama || ''}`;
+          image.className = 'max-h-96 max-w-full object-contain';
+          image.onerror = () => {
+            container.textContent = `File ${type} tidak dapat ditampilkan sebagai gambar.`;
+          };
+          container.appendChild(image);
+        }
+      } catch (error) {
+        container.textContent = `Gagal memuat ${type}: ${error.message || 'Terjadi kesalahan.'}`;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    document.getElementById('search-form').addEventListener('submit', searchBeneficiaries);
+    if (!SESSION_TOKEN) {
+      showStatus('Buka halaman Cek Data Bansos dari dashboard setelah login.', 'error');
+      document.getElementById('search-button').disabled = true;
+    }
+  </script>
+</body>
+</html>

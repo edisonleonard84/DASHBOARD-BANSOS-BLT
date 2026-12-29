@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jadwal Pembayaran</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+  <header class="bg-slate-900 text-white">
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-blue-300">Bantuan Bencana NTT Jaminan Hidup - 2026</p>
+        <h1 class="mt-1 text-xl font-bold sm:text-2xl">Jadwal Pembayaran</h1>
+      </div>
+      <button id="reload-button" type="button" onclick="loadSchedule()"
+        class="rounded bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
+        <i class="fa-solid fa-rotate mr-1" aria-hidden="true"></i> Muat Ulang
+      </button>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-5xl space-y-4 px-4 py-5">
+    <p id="page-status" class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800"
+      role="status" aria-live="polite">Memuat jadwal pembayaran...</p>
+
+    <section class="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
+        <div>
+          <h2 class="font-semibold">Rekap Jadwal Penyaluran</h2>
+          <p class="mt-1 text-xs text-slate-500">Kantor Bayar mengikuti Kode Danom; tanggal dan lokasi disimpan di sheet Jadwal Salur per Danom/Kelurahan untuk Surat Pemberitahuan.</p>
+          <p id="table-info" class="mt-1 text-xs text-slate-500">Memuat data...</p>
+        </div>
+        <div class="flex w-full flex-wrap gap-2 sm:w-auto">
+          <input id="search-filter" type="search" oninput="renderScheduleTable()"
+            aria-label="Cari berdasarkan Kantor Bayar"
+            placeholder="Cari Kantor Bayar"
+            class="min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm sm:w-64">
+          <input id="date-filter" type="date" oninput="renderScheduleTable()"
+            aria-label="Cari berdasarkan Tanggal Bayar" title="Filter Tanggal Bayar"
+            class="rounded border border-slate-300 bg-white px-3 py-2 text-sm">
+          <select id="kabupaten-filter" onchange="renderScheduleTable()"
+            aria-label="Pilih Kabupaten/Kota"
+            class="rounded border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Semua Kabupaten/Kota</option>
+          </select>
+          <select id="kecamatan-filter" onchange="renderScheduleTable()"
+            aria-label="Pilih Kecamatan"
+            class="rounded border border-slate-300 bg-white px-3 py-2 text-sm">
+            <option value="">Semua Kecamatan</option>
+          </select>
+          <button id="save-changes-button" type="button" onclick="saveScheduleChanges()" disabled
+            class="rounded bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+            Simpan Perubahan
+          </button>
+        </div>
+      </div>
+      <div class="overflow-auto">
+        <table class="min-w-[900px] w-full border-collapse text-xs">
+          <thead class="sticky top-0 bg-slate-200 text-left text-slate-800">
+            <tr>
+              <th class="border border-slate-300 px-2 py-2 font-semibold">Kantor Bayar</th>
+              <th class="border border-slate-300 px-2 py-2 font-semibold">Kode Danom</th>
+              <th class="border border-slate-300 px-2 py-2 font-semibold">Kab / Kota</th>
+              <th class="border border-slate-300 px-2 py-2 font-semibold">Kecamatan</th>
+              <th class="border border-slate-300 px-2 py-2 font-semibold">Kelurahan</th>
+              <th class="border border-slate-300 px-2 py-2 text-right font-semibold">KPM</th>
+              <th class="border border-slate-300 px-2 py-2 text-right font-semibold">BSU_NOMINAL</th>
+              <th class="border border-slate-300 px-2 py-2 font-semibold">TGL PENYALURAN</th>
+              <th class="border border-slate-300 px-2 py-2 font-semibold">LOKASI SALUR</th>
+            </tr>
+          </thead>
+          <tbody id="schedule-table-body">
+            <tr><td colspan="9" class="border border-slate-200 px-3 py-6 text-center text-slate-500">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p id="last-updated" class="border-t border-slate-100 px-4 py-3 text-xs text-slate-500"></p>
+    </section>
+  </main>
+
+  <script>
+    const DISASTER_PROGRAM = 'PROGRAM BANTUAN BENCANA NTT JAMINAN HIDUP - 2026';
+    const PROGRAM = new URLSearchParams(location.search).get('program') || '';
+    const SESSION_TOKEN = new URLSearchParams(location.search).get('dashboardSessionToken') || '';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwH-xVg5N_OlaE7mXnZamLhKIHI8cV343BAYL6qKdpnAwmAjFih6HpsemWxK7-6NXwCTQ/exec';
+
+    function normalizeProgram(value) {
+      return String(value || '').trim().replace(/\s+/g, ' ').replace(/^PROGRAM\s+/i, '').toUpperCase();
+    }
+
+    function showStatus(message, type) {
+      const status = document.getElementById('page-status');
+      const styles = {
+        info: 'border-blue-200 bg-blue-50 text-blue-800',
+        success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        error: 'border-red-200 bg-red-50 text-red-800'
+      };
+      status.className = `rounded-lg border px-4 py-3 text-sm ${styles[type]}`;
+      status.textContent = message;
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[character]));
+    }
+
+    function scheduleRecordKey(kodeDanom, kelurahan) {
+      return JSON.stringify([
+        String(kodeDanom || '').trim().toUpperCase(),
+        String(kelurahan || '').trim().replace(/\s+/g, ' ').toUpperCase()
+      ]);
+    }
+
+    function buildScheduleRows(rows, officeRows, savedSchedules, settings) {
+      const officeByDanom = new Map();
+      officeRows.forEach(item => {
+        const kodeDanom = String(item.danom || '').trim().toUpperCase();
+        const office = String(item.office || '').trim();
+        if (kodeDanom && office) officeByDanom.set(kodeDanom, office);
+      });
+      const savedByKey = new Map(savedSchedules.map(item => [
+        scheduleRecordKey(item.kodeDanom, item.kelurahan),
+        item
+      ]));
+      const groups = new Map();
+      rows.forEach(row => {
+        const danom = String(row.KODE_DANOM || '').trim();
+        const kelurahan = String(row.NMDESA_DTKS || row.KELURAHAN || '').trim() || '-';
+        const office = officeByDanom.get(danom.toUpperCase()) ||
+          String(row.KANTOR_BAYAR || '').trim() ||
+          (danom ? `Danom ${danom} (kantor belum terdaftar)` : '-');
+        const group = {
+          office,
+          danom: danom || '-',
+          kabupaten: String(row.NMKAB_DTKS || row.KABUPATEN || '').trim() || '-',
+          kecamatan: String(row.NMKEC_DTKS || row.KECAMATAN || '').trim() || '-',
+          kelurahan,
+          scheduleKey: scheduleRecordKey(danom, kelurahan)
+        };
+        const key = JSON.stringify([
+          group.office, group.danom, group.kabupaten, group.kecamatan, group.kelurahan
+        ]);
+        if (!groups.has(key)) {
+          const schedule = savedByKey.get(group.scheduleKey);
+          const date = schedule
+            ? String(schedule.date || '').trim()
+            : String(settings.distributionDate || '').trim();
+          const location = schedule
+            ? String(schedule.location || '').trim()
+            : String(settings.distributionLocation || '').trim();
+          groups.set(key, {
+            ...group,
+            kpm: 0,
+            nominal: 0,
+            date,
+            location,
+            originalDate: date,
+            originalLocation: location,
+            canEdit: Boolean(danom && kelurahan !== '-'),
+            dirty: false
+          });
+        }
+        const summary = groups.get(key);
+        summary.kpm += 1;
+        const nominal = Number(row.NOMINAL);
+        if (Number.isFinite(nominal)) summary.nominal += nominal;
+      });
+      return Array.from(groups.values()).sort((left, right) =>
+        left.office.localeCompare(right.office, 'id') ||
+        left.danom.localeCompare(right.danom, 'id') ||
+        left.kabupaten.localeCompare(right.kabupaten, 'id') ||
+        left.kecamatan.localeCompare(right.kecamatan, 'id') ||
+        left.kelurahan.localeCompare(right.kelurahan, 'id')
+      );
+    }
+
+    const scheduleState = { rows: [], saving: false };
+
+    function updateSaveButton() {
+      const button = document.getElementById('save-changes-button');
+      const dirtyCount = scheduleState.rows.filter(row => row.dirty).length;
+      button.disabled = scheduleState.saving || dirtyCount === 0;
+      button.textContent = dirtyCount ? `Simpan Perubahan (${dirtyCount})` : 'Simpan Perubahan';
+    }
+
+    document.getElementById('schedule-table-body').addEventListener('input', event => {
+      const input = event.target.closest('[data-schedule-key]');
+      if (!input) return;
+      const linkedRows = scheduleState.rows.filter(item => item.scheduleKey === input.dataset.scheduleKey);
+      if (!linkedRows.length) return;
+      linkedRows.forEach(row => {
+        row[input.dataset.scheduleField] = input.value;
+        row.dirty = row.date !== row.originalDate || row.location !== row.originalLocation;
+      });
+      document.querySelectorAll('#schedule-table-body [data-schedule-key]').forEach(linkedInput => {
+        if (linkedInput.dataset.scheduleKey === input.dataset.scheduleKey &&
+            linkedInput.dataset.scheduleField === input.dataset.scheduleField) {
+          linkedInput.value = input.value;
+        }
+      });
+      updateSaveButton();
+    });
+
+    function updateLocationFilters() {
+      const kabupatenFilter = document.getElementById('kabupaten-filter');
+      const kecamatanFilter = document.getElementById('kecamatan-filter');
+      const selectedKabupaten = kabupatenFilter.value;
+      const selectedKecamatan = kecamatanFilter.value;
+      const kabupatenOptions = Array.from(new Set(scheduleState.rows
+        .map(row => row.kabupaten)
+        .filter(value => value && value !== '-')))
+        .sort((left, right) => left.localeCompare(right, 'id'));
+
+      kabupatenFilter.innerHTML = '<option value="">Semua Kabupaten/Kota</option>' +
+        kabupatenOptions.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+      kabupatenFilter.value = kabupatenOptions.includes(selectedKabupaten) ? selectedKabupaten : '';
+
+      const kecamatanOptions = Array.from(new Set(scheduleState.rows
+        .filter(row => !kabupatenFilter.value || row.kabupaten === kabupatenFilter.value)
+        .map(row => row.kecamatan)
+        .filter(value => value && value !== '-')))
+        .sort((left, right) => left.localeCompare(right, 'id'));
+      kecamatanFilter.innerHTML = '<option value="">Semua Kecamatan</option>' +
+        kecamatanOptions.map(value => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+      kecamatanFilter.value = kecamatanOptions.includes(selectedKecamatan) ? selectedKecamatan : '';
+    }
+
+    function renderScheduleTable() {
+      updateLocationFilters();
+      const officeSearch = String(document.getElementById('search-filter').value || '').trim().toLocaleLowerCase('id');
+      const dateSearch = String(document.getElementById('date-filter').value || '').trim();
+      const selectedKabupaten = document.getElementById('kabupaten-filter').value;
+      const selectedKecamatan = document.getElementById('kecamatan-filter').value;
+      const rows = scheduleState.rows.filter(row =>
+        (!officeSearch || row.office.toLocaleLowerCase('id').includes(officeSearch)) &&
+        (!dateSearch || row.date === dateSearch) &&
+        (!selectedKabupaten || row.kabupaten === selectedKabupaten) &&
+        (!selectedKecamatan || row.kecamatan === selectedKecamatan)
+      );
+      const tbody = document.getElementById('schedule-table-body');
+      if (!rows.length) {
+        const message = scheduleState.rows.length
+          ? 'Tidak ada data yang sesuai dengan pencarian.'
+          : 'Tidak ada data jadwal untuk program ini.';
+        tbody.innerHTML = `<tr><td colspan="9" class="border border-slate-200 px-3 py-6 text-center text-slate-500">${message}</td></tr>`;
+      } else {
+        tbody.innerHTML = rows.map((row, index) => `
+          <tr class="${index % 2 ? 'bg-slate-50' : 'bg-white'} hover:bg-blue-50">
+            <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(row.office)}</td>
+            <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(row.danom)}</td>
+            <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(row.kabupaten)}</td>
+            <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(row.kecamatan)}</td>
+            <td class="border border-slate-200 px-2 py-1.5">${escapeHtml(row.kelurahan)}</td>
+            <td class="border border-slate-200 px-2 py-1.5 text-right">${row.kpm.toLocaleString('id-ID')}</td>
+            <td class="border border-slate-200 px-2 py-1.5 text-right">${row.nominal.toLocaleString('id-ID', { maximumFractionDigits: 0 })}</td>
+            <td class="border border-slate-200 px-2 py-1.5">
+              <input type="date" value="${escapeHtml(row.date)}" data-schedule-key="${escapeHtml(row.scheduleKey)}"
+                data-schedule-field="date" ${row.canEdit && !scheduleState.saving ? '' : 'disabled'}
+                class="min-w-[110px] rounded border border-slate-300 bg-white px-2 py-1 disabled:bg-slate-100">
+            </td>
+            <td class="border border-slate-200 px-2 py-1.5">
+              <input type="text" maxlength="300" value="${escapeHtml(row.location)}" data-schedule-key="${escapeHtml(row.scheduleKey)}"
+                data-schedule-field="location" ${row.canEdit && !scheduleState.saving ? '' : 'disabled'}
+                class="min-w-[140px] rounded border border-slate-300 bg-white px-2 py-1 disabled:bg-slate-100">
+            </td>
+          </tr>`).join('');
+      }
+      document.getElementById('table-info').textContent =
+        `${rows.length.toLocaleString('id-ID')} dari ${scheduleState.rows.length.toLocaleString('id-ID')} wilayah`;
+      updateSaveButton();
+    }
+
+    async function requestApi(action, extra = {}) {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action,
+          dashboardSessionToken: SESSION_TOKEN,
+          program: DISASTER_PROGRAM,
+          ...extra
+        })
+      });
+      if (!response.ok) throw new Error(`Permintaan server gagal (HTTP ${response.status}).`);
+      const result = await response.json();
+      if (result.status !== 'success') throw new Error(result.message || `Gagal menjalankan ${action}.`);
+      return result;
+    }
+
+    async function loadSchedule() {
+      const button = document.getElementById('reload-button');
+      if (normalizeProgram(PROGRAM) !== normalizeProgram(DISASTER_PROGRAM)) {
+        showStatus('Halaman ini khusus untuk Program Bantuan Bencana NTT Jaminan Hidup.', 'error');
+        return;
+      }
+      if (!SESSION_TOKEN) {
+        showStatus('Buka halaman ini dari dashboard setelah login untuk memuat jadwal.', 'error');
+        return;
+      }
+
+      button.disabled = true;
+      showStatus('Memuat jadwal dari database program...', 'info');
+      try {
+        const [dataResult, officeResult, settingsResult, scheduleResult] = await Promise.all([
+          requestApi('getData'),
+          requestApi('getOfficeLookup'),
+          requestApi('suratGetSettings'),
+          requestApi('paymentScheduleGet')
+        ]);
+        if (!Array.isArray(dataResult.data) || !Array.isArray(officeResult.data) ||
+            !Array.isArray(scheduleResult.schedules) || !settingsResult.settings ||
+            typeof settingsResult.settings !== 'object') {
+          throw new Error('Respons jadwal dari server tidak valid.');
+        }
+
+        scheduleState.rows = buildScheduleRows(
+          dataResult.data,
+          officeResult.data,
+          scheduleResult.schedules,
+          settingsResult.settings
+        );
+        renderScheduleTable();
+        document.getElementById('last-updated').textContent =
+          `Data dimuat ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}`;
+        showStatus(`${scheduleState.rows.length.toLocaleString('id-ID')} wilayah berhasil dimuat.`, 'success');
+      } catch (error) {
+        scheduleState.rows = [];
+        renderScheduleTable();
+        showStatus(`Gagal memuat jadwal: ${error.message || 'Terjadi kesalahan.'}`, 'error');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function saveScheduleChanges() {
+      const updates = scheduleState.rows.filter(row => row.dirty);
+      if (!updates.length || scheduleState.saving) return;
+      scheduleState.saving = true;
+      renderScheduleTable();
+      showStatus('Menyimpan jadwal penyaluran...', 'info');
+      try {
+        const uniqueUpdates = Array.from(new Map(updates.map(row => [row.scheduleKey, row])).values());
+        const result = await requestApi('paymentScheduleSave', {
+          updates: uniqueUpdates.map(row => ({
+            kodeDanom: row.danom,
+            kelurahan: row.kelurahan,
+            date: row.date,
+            location: row.location
+          }))
+        });
+        const savedCount = Number(result.savedCount);
+        if (!Number.isInteger(savedCount) || savedCount !== uniqueUpdates.length) {
+          throw new Error('Server tidak mengonfirmasi seluruh perubahan jadwal.');
+        }
+        const savedKeys = new Set(uniqueUpdates.map(row => row.scheduleKey));
+        scheduleState.rows.forEach(row => {
+          if (!savedKeys.has(row.scheduleKey)) return;
+          row.originalDate = row.date;
+          row.originalLocation = row.location;
+          row.dirty = false;
+        });
+        document.getElementById('last-updated').textContent =
+          `Jadwal disimpan ${new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date())}`;
+        showStatus(`${savedCount} jadwal berhasil disimpan.`, 'success');
+      } catch (error) {
+        showStatus(`Gagal menyimpan jadwal: ${error.message || 'Terjadi kesalahan.'}`, 'error');
+      } finally {
+        scheduleState.saving = false;
+        renderScheduleTable();
+      }
+    }
+
+    loadSchedule();
+  </script>
+</body>
+</html>
